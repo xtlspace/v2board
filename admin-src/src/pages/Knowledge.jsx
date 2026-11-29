@@ -3,12 +3,22 @@ import { Button, Divider, Drawer, Input, Popconfirm, Select, Space, Switch, mess
 import { PlusOutlined, MenuOutlined } from '@ant-design/icons'
 import MarkdownEditor from 'react-markdown-editor-lite'
 import MarkdownIt from 'markdown-it'
+import DOMPurify from 'dompurify'
 import 'react-markdown-editor-lite/lib/index.css'
 import { api } from '../api/client'
 import { DataTable, TableBlock } from '../components/ui'
 import { time } from '../utils'
 
-const mdParser = new MarkdownIt()
+const mdParser = new MarkdownIt({
+  html: true,
+  linkify: true,
+  typographer: true
+})
+
+const renderPreview = (text) =>
+  DOMPurify.sanitize(mdParser.render(text), {
+    ADD_ATTR: ['target', 'loading']
+  })
 
 const knowledgeLanguages = {
   'zh-CN': '简体中文',
@@ -275,7 +285,7 @@ export default function Knowledge() {
           <MarkdownEditor
             value={record.body || ''}
             style={{ height: 500 }}
-            renderHTML={(text) => mdParser.render(text)}
+            renderHTML={renderPreview}
             onChange={({ text }) => setRecord({ ...record, body: text })}
           />
         </div>

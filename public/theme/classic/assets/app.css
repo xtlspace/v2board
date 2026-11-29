@@ -1083,7 +1083,51 @@ html[data-header="dark"] .icon-btn:hover { background: rgba(255, 255, 255, .1); 
 
 /* ---------- knowledge ---------- */
 .article-body { font-size: 14px; line-height: 1.85; color: var(--text); word-break: break-word; }
-.article-body h1, .article-body h2, .article-body h3 { margin: 1.2em 0 .6em; }
+.article-body .btn {
+    margin: 2px 8px 2px 0;
+    vertical-align: middle;
+    font-weight: 400;
+    text-decoration: none;
+}
+.article-body a .btn { text-decoration: none; }
+.article-body h1 { margin: 0 0 16px; font-size: 20px; color: var(--heading); }
+.article-body h2 {
+    margin: 28px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--heading);
+}
+.article-body h3 { margin: 20px 0 10px; font-size: 15px; font-weight: 600; color: var(--heading); }
+.article-body p { margin: 0 0 12px; }
+.article-body ul, .article-body ol { margin: 0 0 14px; padding-left: 22px; }
+.article-body li { margin: 6px 0; }
+.article-body li > p { margin: 0; }
+.article-body hr { margin: 24px 0; border: 0; border-top: 1px solid var(--border); }
+.article-body img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 12px auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.article-body video { width: 100%; max-width: 100%; border-radius: var(--radius); background: #000; }
+.article-body .kb-note,
+.article-body .kb-tip {
+    margin: 12px 0 16px;
+    padding: 10px 14px;
+    border: 1px solid #ffe58f;
+    border-radius: var(--radius);
+    background: #fffbe6;
+    color: #8a6d3b;
+}
+.article-body .kb-tip { border-color: var(--border); background: #fafbfd; color: var(--muted); }
+.article-body .kb-danger { color: var(--danger); }
+.article-body .kb-muted { color: var(--muted); }
+.article-body .kb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 16px; }
+.article-body .kb-actions .btn { margin: 0; }
 .article-body pre { padding: 12px; background: #f6f8fa; border-radius: var(--radius); overflow-x: auto; font-size: 12px; }
 .article-body code { padding: 1px 5px; background: #f6f8fa; border-radius: 3px; font-size: 12px; }
 .article-body pre code { padding: 0; background: none; }
