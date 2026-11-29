@@ -2,7 +2,7 @@ import { h } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
 import { api, setAuthData, isLoggedIn, clearCaches, fetchUser, fetchGuestConfig } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
-import { field, input, toast, button, loadingBlock } from '../lib/ui.js';
+import { field, input, select, toast, button, loadingBlock } from '../lib/ui.js';
 import { authPage, authLink, sendCodeButton, mountRecaptcha, normalizeRedirect, applyAuthPayload } from './auth.js';
 
 export async function mount(el, ctx) {
@@ -26,13 +26,42 @@ export async function mount(el, ctx) {
     const inviteForce = Number(guest.is_invite_force) === 1;
     const tosUrl = guest.tos_url || '';
 
+    const suffixes = Array.isArray(guest.email_whitelist_suffix)
+        ? guest.email_whitelist_suffix.filter(Boolean)
+        : [];
+    const whitelist = suffixes.length > 0;
+
+    let initialEmail = String(query.email || '');
+    let initialSuffix = whitelist ? suffixes[0] : '';
+    if (whitelist && initialEmail.includes('@')) {
+        const [prefix, domain] = initialEmail.split('@');
+        initialEmail = prefix;
+        if (suffixes.includes(domain)) initialSuffix = domain;
+    }
+
     const emailInput = input({
-        type: 'email',
-        name: 'email',
+        type: whitelist ? 'text' : 'email',
+        name: whitelist ? 'email_prefix' : 'email',
         autocomplete: 'email',
         placeholder: t('请输入邮箱'),
-        value: query.email || ''
+        value: initialEmail
     });
+    const suffixSelect = whitelist ? select(
+        suffixes.map(suffix => ({ label: `@${suffix}`, value: suffix })),
+        initialSuffix
+    ) : null;
+    const emailControl = whitelist
+        ? h('div', { class: 'input-group email-whitelist' }, emailInput, suffixSelect)
+        : emailInput;
+
+    const getEmail = () => {
+        const value = emailInput.value.trim();
+        if (!whitelist) return value;
+        return `${value.split('@')[0]}@${suffixSelect.value}`;
+    };
+    const emailSource = whitelist
+        ? { get value() { return getEmail(); }, focus: () => emailInput.focus() }
+        : emailInput;
     const codeInput = needEmailVerify ? input({
         type: 'text',
         name: 'email_code',
@@ -45,7 +74,7 @@ export async function mount(el, ctx) {
         type: 'password',
         name: 'password',
         autocomplete: 'new-password',
-        placeholder: t('请输入密码')
+        placeholder: t('请输入密码（至少 8 位）')
     });
     const confirmInput = input({
         type: 'password',
@@ -75,9 +104,10 @@ export async function mount(el, ctx) {
     const submit = button(t('注册'), { type: 'primary', size: 'lg', block: true, submit: true });
 
     const form = h('form', {
+        class: 'auth-form-stack',
         onSubmit: async event => {
             event.preventDefault();
-            const email = emailInput.value.trim();
+            const email = getEmail();
             const password = passwordInput.value;
             const confirm = confirmInput.value;
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -142,17 +172,17 @@ export async function mount(el, ctx) {
             }
         }
     },
-        field({ label: t('邮箱'), control: emailInput, required: true }),
+        field({ label: t('邮箱'), control: emailControl, required: true }),
         codeInput ? field({
             label: t('邮箱验证码'),
             control: h('div', { class: 'input-group' },
                 codeInput,
-                sendCodeButton(emailInput, false)
+                sendCodeButton(emailSource, false)
             ),
             required: true
         }) : null,
         h('div', { class: 'form-inline' },
-            field({ label: t('密码'), control: passwordInput, required: true, hint: t('密码至少 8 位') }),
+            field({ label: t('密码'), control: passwordInput, required: true }),
             field({ label: t('确认密码'), control: confirmInput, required: true })
         ),
         field({

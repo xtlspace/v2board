@@ -440,6 +440,18 @@ html[data-header="dark"] .icon-btn:hover { background: rgba(255, 255, 255, .1); 
 .select { padding-right: 28px; appearance: none; background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236c757d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
 .input-group { display: flex; gap: 8px; }
 .input-group .input { flex: 1 1 auto; min-width: 0; }
+.input-group.email-whitelist { gap: 0; }
+.input-group.email-whitelist .input { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.input-group.email-whitelist .select {
+    flex: 0 0 138px;
+    width: 138px;
+    max-width: 55%;
+    padding-right: 20px;
+    text-overflow: ellipsis;
+    border-left: 0;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
 .form-inline { display: flex; gap: 12px; flex-wrap: wrap; }
 .form-inline > .field { flex: 1 1 200px; min-width: 0; }
 
@@ -843,6 +855,14 @@ html[data-header="dark"] .icon-btn:hover { background: rgba(255, 255, 255, .1); 
 .auth-form .btn-lg { height: 36px; margin-top: 0; font-size: 16px; }
 .auth-footer { margin-top: 18px; text-align: center; font-size: 13px; color: var(--muted); }
 .auth .field { margin-bottom: 18px; }
+.auth-form-stack { display: flex; flex-direction: column; gap: 18px; }
+.auth-form-stack > .field,
+.auth-form-stack > .form-inline,
+.auth-form-stack > .mb-16,
+.auth-form-stack > .auth-footer,
+.auth-form-stack > button { margin-top: 0; margin-bottom: 0; }
+.auth-form-stack .form-inline { gap: 16px 12px; }
+.auth-form-stack .form-inline > .field { margin-bottom: 0; }
 
 /* ---------- dashboard ---------- */
 .plan-name { margin: 0 0 10px; font-size: 24px; font-weight: 400; color: var(--heading); }
