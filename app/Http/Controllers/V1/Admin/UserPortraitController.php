@@ -121,14 +121,19 @@ class UserPortraitController extends Controller
     {
         $userId = (int) $request->input('user_id');
         $type = $request->input('type');
-        if ($userId <= 0 || !in_array($type, ['sub', 'alive'], true)) {
+        if ($userId <= 0 || !in_array($type, ['sub', 'alive', 'all'], true)) {
             abort(500, '参数错误');
         }
 
-        $table = $type === 'sub' ? 'v2_sub_log' : 'v2_alive_ip_history';
-        $count = DB::table($table)->where('user_id', $userId)->delete();
+        if ($type === 'all') {
+            $count = DB::table('v2_sub_log')->where('user_id', $userId)->delete();
+            $count += DB::table('v2_alive_ip_history')->where('user_id', $userId)->delete();
+        } else {
+            $table = $type === 'sub' ? 'v2_sub_log' : 'v2_alive_ip_history';
+            $count = DB::table($table)->where('user_id', $userId)->delete();
+        }
 
-        if ($type === 'alive') {
+        if ($type !== 'sub') {
             foreach (['1h', '1d', '7d', '30d'] as $range) {
                 try {
                     Cache::forget('user_portrait_distribution|' . $range);
@@ -593,6 +598,34 @@ class UserPortraitController extends Controller
             $planName = DB::table('v2_plan')->where('id', $user->plan_id)->value('name');
         }
 
+        $groupName = null;
+        if (!empty($user->group_id)) {
+            $groupName = DB::table('v2_server_group')->where('id', $user->group_id)->value('name');
+        }
+
+        $inviter = null;
+        if (!empty($user->invite_user_id)) {
+            $inviter = DB::table('v2_user')
+                ->where('id', $user->invite_user_id)
+                ->first(['id', 'email']);
+        }
+
+        $invitees = DB::table('v2_user')
+            ->where('invite_user_id', $userId)
+            ->orderByDesc('id')
+            ->limit(200)
+            ->get(['id', 'email', 'created_at']);
+        $inviteeTotal = DB::table('v2_user')->where('invite_user_id', $userId)->count();
+
+        $orders = DB::table('v2_order as o')
+            ->leftJoin('v2_plan as p', 'p.id', '=', 'o.plan_id')
+            ->where('o.user_id', $userId)
+            ->orderByDesc('o.created_at')
+            ->orderByDesc('o.id')
+            ->limit(100)
+            ->get(['o.id', 'o.trade_no', 'o.plan_id', 'o.period', 'o.total_amount', 'o.status', 'o.created_at', 'p.name as plan_name']);
+        $orderTotal = DB::table('v2_order')->where('user_id', $userId)->count();
+
         $regLocation = null;
         $loginLocation = null;
         try {
@@ -624,11 +657,23 @@ class UserPortraitController extends Controller
                     'risk_ignore' => isset($user->risk_ignore) ? (int) $user->risk_ignore : 0,
                     'last_login_at' => $user->last_login_at !== null ? (int) $user->last_login_at : null,
                     'plan_name' => $planName,
+                    'group_id' => $user->group_id !== null ? (int) $user->group_id : null,
+                    'group_name' => $groupName,
+                    'balance' => (int) $user->balance,
+                    'commission_balance' => (int) $user->commission_balance,
+                    'transfer_enable' => (int) $user->transfer_enable,
+                    'used_traffic' => (int) $user->u + (int) $user->d,
+                    'invite_user_id' => $user->invite_user_id !== null ? (int) $user->invite_user_id : null,
                     'reg_ip' => $user->reg_ip,
                     'reg_ip_info' => $regLocation,
                     'login_ip' => $user->last_login_ip,
                     'login_ip_info' => $loginLocation,
                 ],
+                'inviter' => $inviter,
+                'invitees' => $invitees,
+                'invitee_total' => $inviteeTotal,
+                'orders' => $orders,
+                'order_total' => $orderTotal,
                 'sub_logs' => $subLogs,
                 'sub_total' => $subTotal,
                 'sub_provinces' => DB::table('v2_sub_log')

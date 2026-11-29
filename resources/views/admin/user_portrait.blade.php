@@ -196,13 +196,43 @@
         .summary-card .label { font-size: 12px; color: #888; }
         .summary-card .value { font-size: 22px; font-weight: 600; color: #333; margin-top: 4px; }
         .summary-card .sub { font-size: 12px; color: #999; margin-top: 4px; }
-        .detail-summary { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-        .detail-summary .summary-card { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 10px 12px; }
+        .detail-summary { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+        .detail-summary .summary-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+        .detail-summary .summary-field + .summary-field { padding-top: 8px; border-top: 1px dashed #f0f0f0; }
+        .detail-summary .summary-field.summary-pairs { gap: 20px; }
+        .detail-summary .summary-pairs .pair { display: flex; gap: 8px; min-width: 0; }
+        .detail-summary .summary-pairs .pair .label { flex: 0 0 52px; line-height: 18px; }
+        .ip-loc { margin-left: 6px; font-weight: 400; color: #999; }
         .detail-summary .summary-field { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
         .detail-summary .summary-field .label { flex: 0 0 52px; line-height: 18px; }
         .detail-summary .field-body { flex: 1; min-width: 0; }
         .detail-summary .value { font-size: 13px; line-height: 18px; font-weight: 600; color: #333; margin-top: 0; overflow-wrap: anywhere; word-break: normal; }
         .detail-summary .sub { font-size: 11px; line-height: 15px; margin-top: 1px; }
+        .detail-section { margin-bottom: 18px; }
+        #detailResult { scroll-margin-top: 80px; }
+        .detail-section-title { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; color: #333; margin-bottom: 10px; padding-left: 8px; border-left: 3px solid #1890ff; line-height: 18px; }
+        .detail-section-title .text-muted { font-size: 12px; font-weight: 400; color: #999; }
+        .detail-user-link { color: #1890ff; cursor: pointer; font-weight: 600; }
+        .detail-user-link:hover { text-decoration: underline; }
+        .detail-empty { padding: 14px 16px; font-size: 13px; color: #999; background: #fafafa; border: 1px dashed #e8e8e8; border-radius: 6px; }
+        .invite-row { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; line-height: 20px; }
+        .invite-id { color: #999; }
+        .invite-list { display: flex; flex-direction: column; gap: 6px; max-height: 480px; overflow: auto; }
+        .invite-list .invite-row { padding: 4px 6px; border-radius: 4px; background: #fff; }
+        .invite-list .invite-row:hover { background: #f0f7ff; }
+        .order-status { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+        .order-status.s0 { background: #fff7e6; color: #d46b08; }
+        .order-status.s1 { background: #f6ffed; color: #389e0d; }
+        .order-status.s2 { background: #f5f5f5; color: #8c8c8c; }
+        .order-status.s3 { background: #e6f7ff; color: #096dd9; }
+        .order-status.s4 { background: #f9f0ff; color: #722ed1; }
+        .detail-orders-table { min-width: 700px; }
+        .detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+        .detail-actions-card { margin-top: auto; padding-top: 2px; gap: 6px; }
+        .detail-actions-card .btn { padding: 4px 8px; font-size: 12px; }
+        .detail-actions-card .detail-count { min-width: 16px; line-height: 16px; margin-left: 4px; padding: 0 4px; font-size: 11px; }
+        .detail-actions .detail-count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: #e6f7ff; color: #096dd9; font-size: 12px; text-align: center; line-height: 18px; }
+        .detail-modal-table { max-height: 60vh; overflow: auto; }
         .distribution-map-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
         .china-map { width: 100%; height: 600px; }
         .province-rank { max-height: 600px; overflow: auto; border: 1px solid #f0f0f0; border-radius: 6px; }
@@ -219,6 +249,28 @@
         }
 
         @media (max-width: 768px) {
+            .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+            .tab-btn { flex: 0 0 auto; }
+            .detail-summary { grid-template-columns: 1fr; }
+            .detail-actions .btn { flex: 1 1 100%; justify-content: center; }
+            .detail-actions-card .btn { flex: 1 1 0; }
+            .detail-resolve-actions { gap: 6px; }
+            .detail-resolve-actions .btn { padding-left: 6px; padding-right: 6px; font-size: 12px; }
+            .modal { width: 96vw !important; max-height: 92vh; }
+            .modal-body { padding: 14px; }
+            .modal-header { padding: 12px 14px; }
+            .detail-modal-table { max-height: 52vh; }
+            .detail-orders-table { min-width: 0; }
+            .detail-orders-table thead { display: none; }
+            .detail-orders-table tbody,
+            .detail-orders-table tr,
+            .detail-orders-table td { display: block; width: 100%; }
+            .detail-orders-table tr { border: 1px solid #f0f0f0; border-radius: 6px; margin-bottom: 8px; padding: 4px 0; }
+            .detail-orders-table tr:hover td { background: transparent; }
+            .detail-orders-table td { display: flex; gap: 10px; border: none; padding: 5px 12px; overflow-wrap: anywhere; }
+            .detail-orders-table td::before { content: attr(data-label); flex: 0 0 62px; color: #999; }
+            .detail-orders-table td:last-child { padding-bottom: 8px; }
+            .detail-orders-table .order-trade-no { font-family: monospace; word-break: break-all; }
             .filter-group input, .filter-group select { min-width: 100px; }
             .modal { width: 95vw; }
             .form-inline { flex-direction: column; }
@@ -525,7 +577,10 @@
                 </div>
 
                 <div id="detailResult" style="display:none">
-                    <div class="distribution-summary detail-summary" id="detailSummary"></div>
+                    <div class="detail-section">
+                        <div class="detail-section-title">基本信息</div>
+                        <div class="distribution-summary detail-summary" id="detailSummary"></div>
+                    </div>
 
                     <div class="filter-form" style="margin-top:20px">
                         <div class="filter-group" style="min-width:220px">
@@ -534,7 +589,10 @@
                         </div>
                         <div class="filter-group" style="padding-bottom:1px">
                             <label>&nbsp;</label>
-                            <button class="btn btn-primary" id="detailResolveBtn"><i class="fas fa-sync"></i>重新定位全部记录</button>
+                            <div class="detail-resolve-actions" style="display:flex;flex-wrap:wrap;gap:8px">
+                                <button class="btn btn-primary" id="detailResolveBtn"><i class="fas fa-sync"></i>重新定位全部记录</button>
+                                <button class="btn btn-danger" id="detailClearAllBtn" disabled><i class="fas fa-broom"></i>清除订阅&amp;在线记录</button>
+                            </div>
                         </div>
                         <div class="filter-group" style="flex:1;min-width:240px">
                             <label>状态</label>
@@ -568,7 +626,6 @@
                     <div class="toolbar" style="margin-top:20px;justify-content:flex-start;gap:12px">
                         <span class="toolbar-title">在线记录 <span class="text-muted" id="detailAliveTip" style="font-weight:400;font-size:12px"></span></span>
                         <button class="btn btn-danger" id="detailClearAliveBtn"><i class="fas fa-trash"></i>清除记录</button>
-                        <span id="detailAliveDevice" style="margin-left:auto;font-size:13px;color:#555">在线设备 - / -</span>
                     </div>
                     <div class="table-wrapper">
                         <table>
@@ -984,6 +1041,30 @@
         </div>
         <div class="modal-footer">
             <button class="btn btn-default" onclick="closeRiskIgnoreModal()">关闭</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="detailOrdersModal">
+    <div class="modal" style="width: 860px;">
+        <div class="modal-header">
+            <h3>用户订单 <span class="text-muted" id="detailOrderTip" style="font-weight:400;font-size:12px"></span></h3>
+            <span class="modal-close" onclick="closeDetailModal('detailOrdersModal')">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div id="detailOrders"></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="detailInvitesModal">
+    <div class="modal" style="width: 640px;">
+        <div class="modal-header">
+            <h3>已邀请用户 <span class="text-muted" id="detailInvitesTip" style="font-weight:400;font-size:12px"></span></h3>
+            <span class="modal-close" onclick="closeDetailModal('detailInvitesModal')">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div id="detailInvites"></div>
         </div>
     </div>
 </div>
@@ -1473,6 +1554,122 @@ function truncate(str, len) {
     return str.length > len ? str.substring(0, len) + '...' : str;
 }
 
+function fmtTraffic(bytes) {
+    bytes = Number(bytes) || 0;
+    if (bytes <= 0) return '0 B';
+    var units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+    var i = 0;
+    while (bytes >= 1024 && i < units.length - 1) {
+        bytes /= 1024;
+        i++;
+    }
+    return (i === 0 ? Math.round(bytes) : bytes.toFixed(2)) + ' ' + units[i];
+}
+
+function fmtMoney(cents) {
+    return '¥' + ((Number(cents) || 0) / 100).toFixed(2);
+}
+
+var detailOrderStatus = {
+    0: { text: '待支付', cls: 's0' },
+    1: { text: '开通中', cls: 's1' },
+    2: { text: '已取消', cls: 's2' },
+    3: { text: '已完成', cls: 's3' },
+    4: { text: '已折抵', cls: 's4' }
+};
+
+var detailPeriodLabels = {
+    month_price: '月付',
+    quarter_price: '季付',
+    half_year_price: '半年付',
+    year_price: '年付',
+    two_year_price: '两年付',
+    three_year_price: '三年付',
+    onetime_price: '一次性',
+    reset_price: '流量重置包'
+};
+
+function detailUserLink(id) {
+    if (!id) return '-';
+    return '<a class="detail-user-link" href="javascript:void(0)" title="查看用户详情" onclick="jumpDetail(' + parseInt(id, 10) + ')">ID ' + parseInt(id, 10) + '</a>';
+}
+
+function ipWithLocation(ip, info) {
+    if (!ip) return '-';
+    var location = regionSubText(info);
+    return escapeHtml(ip)
+        + '<a class="ip-lookup" href="' + escapeHtml(ipLookupUrl(ip)) + '" target="_blank" rel="noopener noreferrer" title="查询此 IP"><i class="fas fa-search"></i></a>'
+        + (location ? '<span class="ip-loc">' + escapeHtml(location) + '</span>' : '');
+}
+
+function jumpDetail(userId) {
+    closeDetailModal('detailOrdersModal');
+    closeDetailModal('detailInvitesModal');
+    var input = document.getElementById('detailUserId');
+    input.value = userId;
+    searchDetail();
+    var anchor = document.getElementById('detailResult');
+    if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function openDetailModal(id) {
+    var modal = document.getElementById(id);
+    if (modal) modal.classList.add('show');
+}
+
+function closeDetailModal(id) {
+    var modal = document.getElementById(id);
+    if (modal) modal.classList.remove('show');
+}
+
+function renderDetailOrders(data) {
+    var orders = data.orders || [];
+    var total = parseInt(data.order_total, 10) || orders.length;
+    var tip = document.getElementById('detailOrderTip');
+    tip.textContent = total > orders.length ? '仅显示最近 ' + orders.length + ' 条，共 ' + total + ' 条' : '共 ' + total + ' 条';
+    document.getElementById('detailOrdersCount').textContent = total;
+    var box = document.getElementById('detailOrders');
+    if (!orders.length) {
+        box.innerHTML = '<div class="detail-empty">暂无订单</div>';
+        return;
+    }
+    var rows = orders.map(function(order) {
+        var status = detailOrderStatus[order.status] || { text: String(order.status), cls: '' };
+        var amount = order.total_amount == null ? '-' : fmtMoney(order.total_amount);
+        var tradeNo = escapeHtml(order.trade_no || order.id || '-');
+        return '<tr>'
+            + '<td data-label="订单号" class="order-trade-no">' + tradeNo + '</td>'
+            + '<td data-label="套餐">' + escapeHtml(order.plan_name || (order.plan_id ? '套餐#' + order.plan_id : '-')) + '</td>'
+            + '<td data-label="周期">' + escapeHtml(detailPeriodLabels[order.period] || order.period || '-') + '</td>'
+            + '<td data-label="金额">' + amount + '</td>'
+            + '<td data-label="状态"><span class="order-status ' + status.cls + '">' + escapeHtml(status.text) + '</span></td>'
+            + '<td class="col-time" data-label="创建时间">' + fmtTime(order.created_at) + '</td>'
+            + '</tr>';
+    }).join('');
+    box.innerHTML = '<div class="table-wrapper detail-modal-table"><table class="detail-orders-table"><thead><tr>'
+        + '<th>订单号</th><th>套餐</th><th>周期</th><th>金额</th><th>状态</th><th class="col-time">创建时间</th>'
+        + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
+function renderDetailInvites(data) {
+    var invitees = data.invitees || [];
+    var total = parseInt(data.invitee_total, 10) || invitees.length;
+    document.getElementById('detailInvitesCount').textContent = total;
+    document.getElementById('detailInvitesTip').textContent = total > invitees.length
+        ? '仅显示最近 ' + invitees.length + ' / ' + total + ' 条'
+        : '共 ' + total + ' 条';
+    var box = document.getElementById('detailInvites');
+    if (!invitees.length) {
+        box.innerHTML = '<div class="detail-empty">暂无已邀请用户</div>';
+        return;
+    }
+    box.innerHTML = '<div class="invite-list detail-modal-table">' + invitees.map(function(item) {
+        return '<div class="invite-row"><span class="invite-id">' + detailUserLink(item.id) + '</span>'
+            + '<span>' + escapeHtml(item.email || '-') + '</span>'
+            + '<span class="text-muted">注册于 ' + fmtTime(item.created_at) + '</span></div>';
+    }).join('') + '</div>';
+}
+
 function populateRegionOptions(preserveValue) {
     var country = document.getElementById('filterCountry').value;
     var regionSel = document.getElementById('filterRegion');
@@ -1922,6 +2119,25 @@ function initDetailTab() {
     document.getElementById('detailClearAliveBtn').addEventListener('click', function() {
         clearDetailRecords('alive');
     });
+    document.getElementById('detailClearAllBtn').addEventListener('click', function() {
+        clearDetailRecords('all');
+    });
+    document.getElementById('detailSummary').addEventListener('click', function(event) {
+        var btn = event.target.closest('[data-detail-modal]');
+        if (btn) openDetailModal(btn.getAttribute('data-detail-modal'));
+    });
+    ['detailOrdersModal', 'detailInvitesModal'].forEach(function(id) {
+        var modal = document.getElementById(id);
+        modal.addEventListener('click', function(event) {
+            if (event.target === modal) closeDetailModal(id);
+        });
+    });
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            closeDetailModal('detailOrdersModal');
+            closeDetailModal('detailInvitesModal');
+        }
+    });
     loadDetailSources();
     var params = new URLSearchParams(window.location.search);
     var userId = params.get('user_id');
@@ -2120,46 +2336,79 @@ function renderDetail(data) {
     document.getElementById('detailEmpty').style.display = 'none';
     document.getElementById('detailResult').style.display = '';
 
+    var inviterValue = user.invite_user_id
+        ? detailUserLink(user.invite_user_id) + ' ' + escapeHtml((data.inviter && data.inviter.email) || '')
+        : '-';
     var summary = [
         { fields: [
-            { label: '状态', value: user.banned ? '已封禁' : '正常' },
-            { label: '邮箱', value: user.email || '-' }
+            { pair: [
+                { label: '用户ID', value: String(user.id || '-') },
+                { label: '状态', value: user.banned ? '已封禁' : '正常' }
+            ] },
+            { label: '邮箱', value: user.email || '-' },
+            { label: '邀请人', html: inviterValue }
         ] },
         { fields: [
             { label: '订阅计划', value: user.plan_name || '-' },
-            { label: '到期时间', value: user.expired_at ? fmtTime(user.expired_at) : '-' }
+            { label: '权限组', value: user.group_name || '-' },
+            { label: '到期时间', value: user.expired_at ? fmtTime(user.expired_at) : '-' },
+            { pair: [
+                { label: '余额', value: fmtMoney(user.balance) },
+                { label: '佣金', value: fmtMoney(user.commission_balance) }
+            ] }
         ] },
         { fields: [
-            { label: '注册IP', value: user.reg_ip || '-', sub: regionSubText(user.reg_ip_info), ip: user.reg_ip || '' },
-            { label: '注册时间', value: user.created_at ? fmtTime(user.created_at) : '-' }
+            { label: '已用流量', value: fmtTraffic(user.used_traffic) },
+            { label: '剩余流量', value: user.transfer_enable > 0 ? fmtTraffic(Math.max(user.transfer_enable - user.used_traffic, 0)) : '不限' },
+            { label: '总流量', value: user.transfer_enable > 0 ? fmtTraffic(user.transfer_enable) : '不限' },
+            { label: '在线设备', value: (parseInt(data.device_online, 10) || 0) + ' / ' + ((parseInt(data.device_limit, 10) || 0) > 0 ? parseInt(data.device_limit, 10) : '∞') }
         ] },
         { fields: [
-            { label: '登录IP', value: user.login_ip || '-', sub: regionSubText(user.login_ip_info), ip: user.login_ip || '' },
+            { label: '注册地', html: ipWithLocation(user.reg_ip, user.reg_ip_info) },
+            { label: '注册时间', value: user.created_at ? fmtTime(user.created_at) : '-' },
+            { label: '登录地', html: ipWithLocation(user.login_ip, user.login_ip_info) },
             { label: '最近登录', value: user.last_login_at ? fmtTime(user.last_login_at) : '-' }
         ] }
     ];
-    document.getElementById('detailSummary').innerHTML = summary.map(function(card) {
+    document.getElementById('detailSummary').innerHTML = summary.map(function(card, cardIndex) {
         var inner = card.fields.map(function(field) {
+            if (field.pair) {
+                var pairs = field.pair.map(function(pair) {
+                    return '<span class="pair">'
+                        + '<span class="label">' + escapeHtml(pair.label) + '</span>'
+                        + '<span class="value">' + escapeHtml(pair.value) + '</span>'
+                        + '</span>';
+                }).join('');
+                return '<div class="summary-field summary-pairs">' + pairs + '</div>';
+            }
             var lookup = field.ip
                 ? '<a class="ip-lookup" href="' + escapeHtml(ipLookupUrl(field.ip)) + '" target="_blank" rel="noopener noreferrer" title="查询此 IP"><i class="fas fa-search"></i></a>'
                 : '';
+            var value = field.html !== undefined ? field.html : escapeHtml(field.value);
             return '<div class="summary-field">'
                 + '<div class="label">' + escapeHtml(field.label) + '</div>'
                 + '<div class="field-body">'
-                + '<div class="value">' + escapeHtml(field.value) + lookup + '</div>'
+                + '<div class="value">' + value + lookup + '</div>'
                 + (field.sub ? '<div class="sub">' + escapeHtml(field.sub) + '</div>' : '')
                 + '</div></div>';
         }).join('');
-        return '<div class="summary-card">' + inner + '</div>';
+        var actions = cardIndex === 0
+            ? '<div class="detail-actions detail-actions-card">'
+                + '<button class="btn btn-default btn-sm" data-detail-modal="detailOrdersModal"><i class="fas fa-receipt"></i>TA的订单<span class="detail-count" id="detailOrdersCount">0</span></button>'
+                + '<button class="btn btn-default btn-sm" data-detail-modal="detailInvitesModal"><i class="fas fa-user-friends"></i>TA的邀请<span class="detail-count" id="detailInvitesCount">0</span></button>'
+                + '</div>'
+            : '';
+        return '<div class="summary-card">' + inner + actions + '</div>';
     }).join('');
+
+    renderDetailOrders(data);
+    renderDetailInvites(data);
 
     document.getElementById('detailSubTip').textContent = detailTip(subLogs.length, data.sub_total);
     document.getElementById('detailAliveTip').textContent = detailTip(aliveIps.length, data.alive_total);
-    var deviceOnline = parseInt(data.device_online, 10) || 0;
-    var deviceLimit = parseInt(data.device_limit, 10) || 0;
-    document.getElementById('detailAliveDevice').textContent = '在线设备 ' + deviceOnline + ' / ' + (deviceLimit > 0 ? deviceLimit : '∞');
     document.getElementById('detailClearSubBtn').disabled = !(data.sub_total > 0);
     document.getElementById('detailClearAliveBtn').disabled = !(data.alive_total > 0);
+    document.getElementById('detailClearAllBtn').disabled = !(data.sub_total > 0 || data.alive_total > 0);
 
     // 省份对比：只标记两侧不重叠的大陆省份
     var subProvinceSet = {};
@@ -2266,10 +2515,10 @@ function clearDetailRecords(type) {
         return;
     }
 
-    var label = type === 'sub' ? '订阅记录' : '在线记录';
+    var label = type === 'sub' ? '订阅记录' : (type === 'alive' ? '在线记录' : '订阅记录和在线记录');
     var total = 0;
     if (detailData) {
-        total = type === 'sub' ? (detailData.sub_total || 0) : (detailData.alive_total || 0);
+        total = type === 'sub' ? (detailData.sub_total || 0) : (type === 'alive' ? (detailData.alive_total || 0) : ((detailData.sub_total || 0) + (detailData.alive_total || 0)));
     }
     if (total <= 0) {
         alert('没有可清除的' + label);
