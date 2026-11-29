@@ -194,7 +194,12 @@ export default function ServerManage() {
   }
 
   const openEdit = (row) => {
-    setRecord({ ...emptyNode(), ...row })
+    setRecord({
+      ...emptyNode(),
+      ...row,
+      // 后端 route_id 是字符串数组，统一转成字符串避免与数字选项不匹配。
+      route_id: (row.route_id || []).map(String)
+    })
     setTlsSettings({ ...defaultTlsSettings(), ...(row.tls_settings || {}) })
     setEncryptionSettings({ ...defaultEncryptionSettings(), ...(row.encryption_settings || {}) })
     setNetworkText(pretty(row.network_settings))
@@ -1274,11 +1279,14 @@ export default function ServerManage() {
           <label>路由组</label>
           <Select
             mode="multiple"
-            value={record.route_id || []}
+            value={(record.route_id || []).map(String)}
             placeholder="请选择路由组"
             style={{ width: '100%' }}
             onChange={(value) => setField('route_id', value.length ? value : null)}
-            options={routes.map((route) => ({ value: route.id, label: route.remarks }))}
+            options={routes.map((route) => ({
+              value: String(route.id),
+              label: route.remarks || `路由组 #${route.id}`
+            }))}
           />
         </div>
 
