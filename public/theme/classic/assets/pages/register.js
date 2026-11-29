@@ -1,6 +1,6 @@
 import { h } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
-import { api, setAuthData, isLoggedIn, clearCaches, fetchUser, fetchGuestConfig } from '../lib/api.js';
+import { api, setAuthData, isLoggedIn, clearCaches, fetchUser, fetchGuestConfig } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
 import { field, input, toast, button, loadingBlock } from '../lib/ui.js';
 import { authPage, authLink, sendCodeButton, mountRecaptcha, normalizeRedirect, applyAuthPayload } from './auth.js';

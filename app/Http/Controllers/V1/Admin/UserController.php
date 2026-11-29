@@ -154,7 +154,11 @@ class UserController extends Controller
         if (User::where('email', $params['email'])->first() && $user->email !== $params['email']) {
             abort(500, '邮箱已被使用');
         }
-        if (isset($params['password'])) {
+        $passwordChanged = isset($params['password']);
+        $privilegeChanged = (isset($params['is_admin']) && (int) $params['is_admin'] !== (int) $user->is_admin)
+            || (isset($params['is_staff']) && (int) $params['is_staff'] !== (int) $user->is_staff);
+        $bannedNow = isset($params['banned']) && (int) $params['banned'] === 1;
+        if ($passwordChanged) {
             $params['password'] = password_hash($params['password'], PASSWORD_DEFAULT);
             $params['password_algo'] = NULL;
         } else {
@@ -178,13 +182,12 @@ class UserController extends Controller
             $params['invite_user_id'] = null;
         }
 
-        if (isset($params['banned']) && (int)$params['banned'] === 1) {
-            $authService = new AuthService($user);
-            $authService->removeAllSession();
-        }
-
         try {
             $user->update($params);
+            // 改密、调整管理员/员工权限、封禁时吊销该用户全部会话。
+            if ($passwordChanged || $privilegeChanged || $bannedNow) {
+                (new AuthService($user))->removeAllSession();
+            }
         } catch (\Exception $e) {
             abort(500, '保存失败');
         }
@@ -419,7 +422,11 @@ class UserController extends Controller
         if ($user->banned) abort(500, '该用户已被封禁，无法登录');
         $authService = new AuthService($user);
         return response([
-            'data' => $authService->generateAuthData($request, false)
+            'data' => $authService->generateAuthData($request, false, 'user', [
+                'hidden' => true,
+                'source' => 'admin_login_as',
+                'admin_id' => (int) ($request->user['id'] ?? 0),
+            ], AuthService::ADMIN_TEMP_SESSION_TTL)
         ]);
     }
 
@@ -429,7 +436,11 @@ class UserController extends Controller
         if (!$user) abort(500, '用户不存在');
         $authService = new AuthService($user);
         return response([
-            'data' => $authService->generateAuthData($request, false)
+            'data' => $authService->generateAuthData($request, false, 'user', [
+                'hidden' => true,
+                'source' => 'admin_login_as',
+                'admin_id' => (int) ($request->user['id'] ?? 0),
+            ], AuthService::ADMIN_TEMP_SESSION_TTL)
         ]);
     }
 }

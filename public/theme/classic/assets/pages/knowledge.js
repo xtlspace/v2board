@@ -1,7 +1,7 @@
 import { h, formatDate, debounce, icon } from '../lib/dom.js';
 import { markdown } from '../lib/markdown.js';
 import { t, getLanguage } from '../lib/i18n.js';
-import { api } from '../lib/api.js';
+import { api } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
 import { button, card, emptyBlock, errorBlock, loadingBlock, tag } from '../lib/ui.js';
 

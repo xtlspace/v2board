@@ -52,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\CORS::class,
             \App\Http\Middleware\UAfilter::class,
         ]);
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         $middleware->group('web', []);
         $middleware->group('api', [

@@ -16,6 +16,7 @@ use App\Utils\Dict;
 use App\Utils\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 use ReCaptcha\ReCaptcha;
 
 class AuthController extends Controller
@@ -62,19 +63,27 @@ class AuthController extends Controller
         $email = $request->input('email');
         $cacheKeyEmail = is_string($email) ? strtolower(trim($email)) : '';
         if ((int)config('v2board.email_verify', 0)) {
+            $codeAttemptKey = 'register-code:' . $cacheKeyEmail;
+            if (RateLimiter::tooManyAttempts($codeAttemptKey, 5)) {
+                abort(429, __('Too many requests, please try again later.'));
+            }
             $inputCode = $request->input('email_code');
             if (!is_string($inputCode) || !preg_match('/^\d{6}$/', $inputCode)) {
+                RateLimiter::hit($codeAttemptKey, 300);
                 abort(500, __('Incorrect email verification code'));
             }
             $cachedCode = Cache::get(CacheKey::get('EMAIL_VERIFY_CODE', 'register_' . $cacheKeyEmail));
             if ($cachedCode === null || $cachedCode === '' || !hash_equals((string)$cachedCode, $inputCode)) {
+                RateLimiter::hit($codeAttemptKey, 300);
                 abort(500, __('Incorrect email verification code'));
             }
+            RateLimiter::clear($codeAttemptKey);
         }
         $password = $request->input('password');
         $exist = User::where('email', $email)->first();
         if ($exist) {
-            abort(500, __('Email already exists'));
+            // 不直接返回“邮箱已存在”，降低邮箱枚举风险。
+            abort(500, __('Register failed'));
         }
         $user = new User();
         $user->email = $email;
@@ -142,9 +151,18 @@ class AuthController extends Controller
     {
         $email = $request->input('email');
         $password = $request->input('password');
+        $ipLimitKey = 'login-ip:' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($ipLimitKey, 30)) {
+            abort(429, __('Too many requests, please try again later.'));
+        }
+
+        $user = User::where('email', $email)->first();
+        // 已存在的账号按 user_id 计数，彻底避免大小写/重音等邮箱变体绕过。
+        $limitKey = $user ? 'user_' . $user->id : strtolower(trim((string) $email));
 
         if ((int)config('v2board.password_limit_enable', 1)) {
-            $passwordErrorCount = (int)Cache::get(CacheKey::get('PASSWORD_ERROR_LIMIT', $email), 0);
+            $passwordErrorCount = (int)Cache::get(CacheKey::get('PASSWORD_ERROR_LIMIT', $limitKey), 0);
             if ($passwordErrorCount >= (int)config('v2board.password_limit_count', 5)) {
                 abort(500, __('There are too many password errors, please try again after :minute minutes.', [
                     'minute' => config('v2board.password_limit_expire', 60)
@@ -152,8 +170,8 @@ class AuthController extends Controller
             }
         }
 
-        $user = User::where('email', $email)->first();
         if (!$user) {
+            RateLimiter::hit($ipLimitKey, 600);
             abort(500, __('Incorrect email or password'));
         }
         if (!Helper::multiPasswordVerify(
@@ -162,9 +180,10 @@ class AuthController extends Controller
             $password,
             $user->password)
         ) {
+            RateLimiter::hit($ipLimitKey, 600);
             if ((int)config('v2board.password_limit_enable')) {
                 Cache::put(
-                    CacheKey::get('PASSWORD_ERROR_LIMIT', $email),
+                    CacheKey::get('PASSWORD_ERROR_LIMIT', $limitKey),
                     (int)$passwordErrorCount + 1,
                     60 * (int)config('v2board.password_limit_expire', 60)
                 );
@@ -176,9 +195,12 @@ class AuthController extends Controller
             abort(500, __('Your account has been suspended'));
         }
 
+        // 只有管理员主动请求 admin scope 才签发后台 token；用户面板始终是 user scope。
+        $scope = $request->input('scope') === 'admin' && (int) $user->is_admin === 1 ? 'admin' : 'user';
+
         $authService = new AuthService($user);
         return response([
-            'data' => $authService->generateAuthData($request)
+            'data' => $authService->generateAuthData($request, true, $scope)
         ]);
     }
 
@@ -246,27 +268,28 @@ class AuthController extends Controller
         if (!is_string($email) || !is_string($inputCode) || !is_string($password)) {
             abort(500, __('Incorrect email verification code'));
         }
-        if (!preg_match('/^\d{6}$/', $inputCode)) {
-            abort(500, __('Incorrect email verification code'));
-        }
 
         $user = User::where('email', $email)->first();
-
         $cacheKeyEmail = strtolower(trim($email));
-        // 找回失败次数按账号维度统计，避免通过大小写/重音变体绕过限制
-        $forgetRequestLimitKey = CacheKey::get('FORGET_REQUEST_LIMIT', $user ? 'user_' . $user->id : $cacheKeyEmail);
-        $forgetRequestLimit    = (int)Cache::get($forgetRequestLimitKey);
-        if ($forgetRequestLimit >= 3) {
-            abort(500, __('Reset failed, Please try again later'));
+        $resetAttemptKey = 'reset-code:' . ($user ? 'user_' . $user->id : $cacheKeyEmail);
+
+        // 与注册验证码一致：同一账号/邮箱 5 次失败后锁定 5 分钟。
+        if (RateLimiter::tooManyAttempts($resetAttemptKey, 5)) {
+            abort(429, __('Too many requests, please try again later.'));
+        }
+        if (!preg_match('/^\d{6}$/', $inputCode)) {
+            RateLimiter::hit($resetAttemptKey, 300);
+            abort(500, __('Incorrect email verification code'));
         }
 
         // 只接受“找回”用途的验证码，注册验证码不能用于改密
         $codeKey    = $user ? CacheKey::get('EMAIL_VERIFY_CODE', 'recovery_' . $user->id) : null;
         $cachedCode = $codeKey ? Cache::get($codeKey) : null;
         if (!$user || $cachedCode === null || $cachedCode === '' || !hash_equals((string)$cachedCode, $inputCode)) {
-            Cache::put($forgetRequestLimitKey, $forgetRequestLimit + 1, 300);
+            RateLimiter::hit($resetAttemptKey, 300);
             abort(500, __('Incorrect email verification code'));
         }
+        RateLimiter::clear($resetAttemptKey);
         Cache::forget($codeKey);
         $user->password      = password_hash($password, PASSWORD_DEFAULT);
         $user->password_algo = null;

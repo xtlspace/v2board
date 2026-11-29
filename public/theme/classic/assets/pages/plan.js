@@ -1,6 +1,6 @@
 import { h, raw, money, formatBytes, formatLongDate, icon } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
-import { api, fetchUser, fetchSubscribe, fetchCommConfig } from '../lib/api.js';
+import { api, fetchUser, fetchSubscribe, fetchCommConfig } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
 import {
     alert, button, emptyBlock, input, loadingBlock, modal,

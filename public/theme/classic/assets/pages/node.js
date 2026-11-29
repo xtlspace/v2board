@@ -1,6 +1,6 @@
 import { h, nowSeconds } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
-import { api, fetchSubscribe } from '../lib/api.js';
+import { api, fetchSubscribe } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
 import {
     alert, button, card, emptyBlock, errorBlock, loadingBlock, table, tag

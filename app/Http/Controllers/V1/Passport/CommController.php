@@ -66,10 +66,12 @@ class CommController extends Controller
         }
         if ($mode === 1) {
             if (!$user) {
+                // 找回模式，邮箱不存在：不发送验证码。
                 abort(500, __('This email is not registered in the system'));
             }
         } else if ($user) {
-            abort(500, __('This email is registered'));
+            // 注册模式，邮箱已存在：不发送验证码。
+            abort(500, __('Email already exists'));
         }
         if (Cache::get(CacheKey::get('LAST_SEND_EMAIL_VERIFY_TIMESTAMP', $cacheKeyEmail))) {
             abort(500, __('Email verification code has been sent, please request again later'));

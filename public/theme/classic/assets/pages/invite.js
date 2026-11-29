@@ -1,6 +1,6 @@
 import { h, money, formatDate, copyText } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
-import { api, fetchCommConfig } from '../lib/api.js';
+import { api, fetchCommConfig } from '../lib/api.js?v=1.7.5.2685.2237';
 import {
     alert, button, card, confirmDialog, emptyBlock, errorBlock, field, input, loadingBlock,
     modal, pagination, select, table, toast

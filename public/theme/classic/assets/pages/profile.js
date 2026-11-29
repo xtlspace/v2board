@@ -1,8 +1,8 @@
 import { h, money, formatDate, icon, copyText } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
 import {
-    api, fetchUser, fetchSubscribe, fetchCommConfig, subscribeUrlFrom, clearCaches, getAuthData, logout
-} from '../lib/api.js';
+    api, fetchUser, fetchSubscribe, fetchCommConfig, subscribeUrlFrom, clearCaches, logout
+} from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
 import { transferModal } from '../lib/transfer.js';
 import {
@@ -320,7 +320,7 @@ function bindTelegramModal(botInfo, subscribeUrl) {
     });
 }
 
-function telegramCard(user, botInfo, subscribe, onChanged) {
+function telegramCard(user, subscribe, onChanged) {
     const bound = Boolean(user && user.telegram_id);
 
     if (bound) {
@@ -352,14 +352,17 @@ function telegramCard(user, botInfo, subscribe, onChanged) {
 
     const subscribeUrl = subscribeUrlFrom(subscribe) || subscribeUrlFrom(window.__subscribe) || '';
     const openBind = async () => {
-        let info = botInfo;
         try {
             const response = await api.get('/user/telegram/getBotInfo');
-            if (response && response.data) info = response.data;
-        } catch {
-            /* fall back to the prefetched bot info */
+            const info = response && response.data ? response.data : null;
+            if (!info || !info.username) {
+                toast(t('请求失败'), 'error');
+                return;
+            }
+            bindTelegramModal(info, subscribeUrl);
+        } catch (error) {
+            toast(error.message || t('请求失败'), 'error');
         }
-        bindTelegramModal(info, subscribeUrl);
     };
 
     return card({
@@ -376,7 +379,6 @@ function telegramCard(user, botInfo, subscribe, onChanged) {
 function normalizeSessions(raw) {
     if (!raw) return [];
     if (Array.isArray(raw)) return raw;
-    const auth = getAuthData();
     return Object.keys(raw).map(key => {
         const item = raw[key] || {};
         return {
@@ -384,7 +386,7 @@ function normalizeSessions(raw) {
             ip: item.ip,
             ua: item.ua,
             login_at: item.login_at,
-            is_current: Boolean(item.auth_data && auth && item.auth_data === auth)
+            is_current: Boolean(item.is_current)
         };
     }).sort((a, b) => Number(b.login_at || 0) - Number(a.login_at || 0));
 }
@@ -403,21 +405,18 @@ export async function mount(el) {
     let subscribe = null;
     let comm = {};
     let sessions = [];
-    let botInfo = null;
 
     try {
         const results = await Promise.allSettled([
             fetchUser(true),
             fetchSubscribe(true),
             fetchCommConfig(),
-            api.get('/user/getActiveSession'),
-            api.get('/user/telegram/getBotInfo')
+            api.get('/user/getActiveSession')
         ]);
         user = results[0].status === 'fulfilled' ? results[0].value : null;
         subscribe = results[1].status === 'fulfilled' ? results[1].value : null;
         comm = results[2].status === 'fulfilled' ? results[2].value : {};
         sessions = results[3].status === 'fulfilled' && results[3].value ? normalizeSessions(results[3].value.data) : [];
-        botInfo = results[4].status === 'fulfilled' && results[4].value ? results[4].value.data : null;
     } catch (error) {
         el.replaceChildren(errorBlock(error, () => mount(el)));
         return;
@@ -461,7 +460,7 @@ export async function mount(el) {
     ];
 
     if (Number(comm.is_telegram) === 1) {
-        nodes.push(telegramCard(user, botInfo, subscribe, refreshAll));
+        nodes.push(telegramCard(user, subscribe, refreshAll));
     }
 
     if (comm.telegram_discuss_link) {
@@ -478,4 +477,9 @@ export async function mount(el) {
     }
 
     el.replaceChildren(h('div', { class: 'stack' }, nodes));
+
+    // 仅未绑定 Telegram 时需要机器人用户名；后台预热缓存，不阻塞首屏。
+    if (Number(comm.is_telegram) === 1 && !(user && user.telegram_id)) {
+        api.get('/user/telegram/getBotInfo').catch(() => {});
+    }
 }

@@ -1,7 +1,7 @@
 import { h } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
-import { api } from '../lib/api.js';
-import { authBrand } from '../layout.js';
+import { api } from '../lib/api.js?v=1.7.5.2685.2237';
+import { authBrand } from '../layout.js?v=1.7.5.2685.2237';
 import { toast } from '../lib/ui.js';
 
 export function authPage(content, settings = window.settings || {}, footer = null) {

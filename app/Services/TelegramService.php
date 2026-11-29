@@ -111,6 +111,7 @@ class TelegramService {
     private function request(string $method, array $params = [])
     {
         $curl = new Curl();
+        $curl->setTimeout(5);
         $curl->get($this->api . $method . '?' . http_build_query($params));
         $response = $curl->response;
         $curl->close();

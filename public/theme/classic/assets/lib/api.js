@@ -41,6 +41,12 @@ export function logout() {
     commConfigCache = null;
 }
 
+export function logoutSession() {
+    // request() 会在发起请求前同步读取 token，这里可以立即清理本地状态。
+    api.post('/user/logout').catch(() => {});
+    logout();
+}
+
 function stringifyQuery(data) {
     const params = new URLSearchParams();
     Object.keys(data || {}).forEach(key => {

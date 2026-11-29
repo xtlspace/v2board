@@ -18,6 +18,11 @@ class AuthService
     private const SESSION_TTL = 604800; // 7 天
 
     /**
+     * 管理员代登录/进入用户面板时创建的临时会话有效期（秒）。
+     */
+    public const ADMIN_TEMP_SESSION_TTL = 3600;
+
+    /**
      * 活跃会话续期节流时间（秒）。
      * 每个会话最多每 30 分钟写一次缓存，过期精度约为 ±30 分钟。
      */
@@ -30,29 +35,33 @@ class AuthService
         $this->user = $user;
     }
 
-    public function generateAuthData(Request $request, $recordLogin = true)
+    public function generateAuthData(Request $request, $recordLogin = true, $scope = 'user', array $sessionMeta = [], $ttl = null)
     {
+        $scope = $scope === 'admin' ? 'admin' : 'user';
         $guid = Helper::guid();
         $now = time();
         $authData = JWT::encode([
             'id' => $this->user->id,
             'session' => $guid,
+            'scope' => $scope,
         ], config('app.key'), 'HS256');
         if ($recordLogin) {
             $this->user->last_login_at = $now;
             $this->user->last_login_ip = $request->ip();
             $this->user->save();
         }
-        self::addSession($this->user->id, $guid, [
+        self::addSession($this->user->id, $guid, array_merge([
             'ip' => $request->ip(),
             'login_at' => $now,
             'last_active_at' => $now,
+            'scope' => $scope,
             'ua' => $request->userAgent(),
             'auth_data' => $authData
-        ]);
+        ], $sessionMeta), $ttl);
         return [
             'token' => $this->user->token,
             'is_admin' => $this->user->is_admin,
+            'scope' => $scope,
             'auth_data' => $authData
         ];
     }
@@ -66,13 +75,16 @@ class AuthService
 
             $cached = Cache::get($jwt);
             if (is_array($cached)
-                && isset($cached['user'], $cached['uid'], $cached['session'])
+                && isset($cached['user'], $cached['uid'], $cached['session'], $cached['scope'])
             ) {
                 if (!self::checkSession((int) $cached['uid'], (string) $cached['session'])) {
                     Cache::forget($jwt);
                     return false;
                 }
-                return $cached['user'];
+                $cachedUser = $cached['user'];
+                $cachedUser['token_scope'] = $cached['scope'] === 'admin' ? 'admin' : 'user';
+                $cachedUser['token_session'] = (string) $cached['session'];
+                return $cachedUser;
             }
 
             $data = (array) JWT::decode($jwt, new Key(config('app.key'), 'HS256'));
@@ -93,16 +105,44 @@ class AuthService
                 ->find($data['id']);
             if (!$user) return false;
 
+            // 旧 token 没有 scope，统一按普通用户处理，管理员需要重新登录后台。
+            $scope = isset($data['scope']) && $data['scope'] === 'admin' ? 'admin' : 'user';
+            if ($scope === 'admin' && (int) $user->is_admin !== 1) {
+                $scope = 'user';
+            }
+
+            $userData = $user->toArray();
+            $userData['token_scope'] = $scope;
+            $userData['token_session'] = (string) $data['session'];
+
             Cache::put($jwt, [
-                'user' => $user->toArray(),
+                'user' => $userData,
                 'uid' => (int) $data['id'],
                 'session' => (string) $data['session'],
+                'scope' => $scope,
             ], 3600);
 
-            return $user->toArray();
+            return $userData;
         } catch (\Exception $e) {
             return false;
         }
+    }
+
+    /**
+     * 主动注销一个 JWT 对应的会话。
+     */
+    public static function removeAuthData($jwt)
+    {
+        if (!is_string($jwt) || $jwt === '') return false;
+        Cache::forget($jwt);
+        try {
+            $data = (array) JWT::decode($jwt, new Key(config('app.key'), 'HS256'));
+        } catch (\Exception $e) {
+            return false;
+        }
+        if (empty($data['id']) || empty($data['session'])) return false;
+        self::forgetSession((int) $data['id'], (string) $data['session']);
+        return true;
     }
 
     private static function sessionKey($userId, $session)
@@ -115,13 +155,17 @@ class AuthService
         return CacheKey::get('USER_SESSIONS', $userId);
     }
 
-    private static function addSession($userId, $guid, $meta)
+    private static function addSession($userId, $guid, $meta, $ttl = null)
     {
         $now = time();
+        $ttl = $ttl === null ? self::SESSION_TTL : max(60, (int) $ttl);
+        if ($ttl < self::SESSION_TTL) {
+            $meta['no_extend'] = true;
+        }
         $meta['login_at'] = isset($meta['login_at']) ? (int) $meta['login_at'] : $now;
         $meta['last_active_at'] = $now;
         $meta['last_touch_at'] = $now;
-        $meta['expire_at'] = $now + self::SESSION_TTL;
+        $meta['expire_at'] = $now + $ttl;
 
         $indexKey = self::sessionsKey($userId);
         $sessions = (array) Cache::get($indexKey, []);
@@ -139,8 +183,8 @@ class AuthService
         }
 
         $sessions[$guid] = $meta;
-        $sessionSaved = Cache::put(self::sessionKey($userId, $guid), $meta, self::SESSION_TTL);
-        $indexSaved = Cache::put($indexKey, $sessions, self::SESSION_TTL);
+        $sessionSaved = Cache::put(self::sessionKey($userId, $guid), $meta, $ttl);
+        $indexSaved = Cache::put($indexKey, $sessions, max(self::SESSION_TTL, $ttl));
         return $sessionSaved && $indexSaved;
     }
 
@@ -159,6 +203,11 @@ class AuthService
         if (!empty($meta['expire_at']) && (int) $meta['expire_at'] <= $now) {
             self::forgetSession($userId, $session);
             return false;
+        }
+
+        // 临时会话（如管理员代登录）固定有效期，不随活跃续期。
+        if (!empty($meta['no_extend'])) {
+            return true;
         }
 
         $lastTouch = (int) ($meta['last_touch_at'] ?? $meta['last_active_at'] ?? $meta['login_at'] ?? 0);
@@ -197,14 +246,21 @@ class AuthService
 
         $now = time();
         $lastActive = (int) ($legacyMeta['last_active_at'] ?? $legacyMeta['login_at'] ?? 0);
-        if ($lastActive <= 0) return false;
 
-        $expireAt = $lastActive + self::SESSION_TTL;
+        if (!empty($legacyMeta['no_extend']) || !empty($legacyMeta['hidden'])) {
+            // 临时会话只能使用原始 expire_at，不能被迁移逻辑延长成 7 天。
+            $expireAt = (int) ($legacyMeta['expire_at'] ?? 0);
+        } else {
+            if ($lastActive <= 0) return false;
+            $expireAt = $lastActive + self::SESSION_TTL;
+        }
         if ($expireAt <= $now) return false;
 
         $meta = $legacyMeta;
-        $meta['last_active_at'] = $lastActive;
-        $meta['last_touch_at'] = $lastActive;
+        if ($lastActive > 0) {
+            $meta['last_active_at'] = $lastActive;
+            $meta['last_touch_at'] = $lastActive;
+        }
         $meta['expire_at'] = $expireAt;
         Cache::put(self::sessionKey($userId, $session), $meta, $expireAt - $now);
 
@@ -272,7 +328,12 @@ class AuthService
                 continue;
             }
             $sessions[$sessionId] = $meta;
-            $result[$sessionId] = $meta;
+            // 管理员代登录等临时会话不在“活跃会话”列表展示。
+            if (!empty($meta['hidden'])) continue;
+            // 不向前端返回 session 对应的 JWT，避免一个 token 泄露后拉取全部会话。
+            $publicMeta = $meta;
+            unset($publicMeta['auth_data']);
+            $result[$sessionId] = $publicMeta;
         }
 
         if ($changed) {

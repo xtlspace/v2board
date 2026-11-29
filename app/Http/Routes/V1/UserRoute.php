@@ -26,6 +26,7 @@ class UserRoute
             $router->post('/dialerProxy/delete', 'V1\\User\\DialerProxyController@delete');
             $router->get ('/getStat', 'V1\\User\\UserController@getStat');
             $router->get ('/checkLogin', 'V1\\User\\UserController@checkLogin');
+            $router->post('/logout', 'V1\\User\\UserController@logout');
             $router->post('/transfer', 'V1\\User\\UserController@transfer');
             $router->post('/getQuickLoginUrl', 'V1\\User\\UserController@getQuickLoginUrl');
             $router->get ('/getActiveSession', 'V1\\User\\UserController@getActiveSession');

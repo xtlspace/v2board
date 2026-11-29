@@ -1,6 +1,6 @@
 import { h, icon, formatBytes, formatDate, formatLongDate, daysBetween, hoursBetween, nowSeconds, raw, base64Url } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
-import { api, fetchSubscribe, subscribeUrlFrom, clearCaches } from '../lib/api.js';
+import { api, fetchSubscribe, subscribeUrlFrom, clearCaches } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
 import {
     alert, button, confirmDialog, copyButton, emptyBlock, errorBlock, loadingBlock,

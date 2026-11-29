@@ -1,6 +1,6 @@
 import { h, money } from './dom.js';
 import { t } from './i18n.js';
-import { api } from './api.js';
+import { api } from './api.js?v=1.7.5.2685.2237';
 import { button, field, input, modal, toast } from './ui.js';
 
 export function transferModal(available, onDone) {

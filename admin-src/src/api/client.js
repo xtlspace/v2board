@@ -67,9 +67,19 @@ http.interceptors.response.use(
 export const api = {
   get: (path, params, config) => http.get(securePrefix + path, { params, ...(config || {}) }),
   post: (path, data, config) => http.post(securePrefix + path, data, config || {}),
-  // 站点级接口：登录 / 当前用户
-  login: (data) => http.post('/passport/auth/login', data),
-  userInfo: () => http.get('/user/info')
+  // 站点级接口：登录 / 当前用户 / 退出
+  login: (data) => http.post('/passport/auth/login', { ...data, scope: 'admin' }),
+  userInfo: () => http.get('/user/info'),
+  logout: () => {
+    // 先取出 token 放进请求头，再清理本地状态，避免退出按钮等待网络。
+    const token = getToken()
+    const request = http.post('/user/logout', {}, {
+      silent: true,
+      headers: token ? { authorization: token } : {}
+    })
+    clearToken()
+    return request
+  }
 }
 
 export { setToken, getToken, clearToken }

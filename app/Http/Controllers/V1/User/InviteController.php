@@ -9,35 +9,47 @@ use App\Models\Order;
 use App\Models\User;
 use App\Utils\Helper;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class InviteController extends Controller
 {
     public function save(Request $request)
     {
-        if (InviteCode::where('user_id', $request->user['id'])->where('status', 0)->count() >= config('v2board.invite_gen_limit', 5)) {
-            abort(500, __('The maximum number of creations has been reached'));
-        }
-
+        $limit = (int) config('v2board.invite_gen_limit', 5);
         $code = trim((string) $request->input('code', ''));
-        if ($code === '') {
-            do {
-                $code = Helper::randomChar(8);
-            } while (InviteCode::where('code', $code)->exists());
-        } else {
-            if (!preg_match('/^[A-Za-z0-9]{4,32}$/', $code)) {
-                abort(500, __('Invalid invitation code format'));
-            }
-            if (InviteCode::where('code', $code)->exists()) {
-                abort(500, __('This invitation code already exists'));
-            }
-        }
 
-        $inviteCode = new InviteCode();
-        $inviteCode->user_id = $request->user['id'];
-        $inviteCode->code = $code;
-        return response([
-            'data' => $inviteCode->save()
-        ]);
+        // 锁住用户行后再检查数量，避免并发请求突破邀请码生成上限。
+        return DB::transaction(function () use ($request, $limit, $code) {
+            User::where('id', $request->user['id'])->lockForUpdate()->first();
+
+            if (InviteCode::where('user_id', $request->user['id'])->where('status', 0)->count() >= $limit) {
+                abort(500, __('The maximum number of creations has been reached'));
+            }
+
+            if ($code === '') {
+                do {
+                    $code = Helper::randomChar(8);
+                } while (InviteCode::where('code', $code)->exists());
+            } else {
+                if (!preg_match('/^[A-Za-z0-9]{4,32}$/', $code)) {
+                    abort(500, __('Invalid invitation code format'));
+                }
+                if (InviteCode::where('code', $code)->exists()) {
+                    abort(500, __('This invitation code already exists'));
+                }
+            }
+
+            $inviteCode = new InviteCode();
+            $inviteCode->user_id = $request->user['id'];
+            $inviteCode->code = $code;
+            if (!$inviteCode->save()) {
+                abort(500, __('Save failed'));
+            }
+
+            return response([
+                'data' => true
+            ]);
+        });
     }
 
     public function delete(Request $request)

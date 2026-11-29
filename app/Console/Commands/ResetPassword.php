@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Plan;
+use App\Services\AuthService;
 use App\Utils\Helper;
 use Illuminate\Console\Command;
 use App\Models\User;
@@ -48,6 +49,7 @@ class ResetPassword extends Command
         $user->password = password_hash($password, PASSWORD_DEFAULT);
         $user->password_algo = null;
         if (!$user->save()) abort(500, '重置失败');
+        (new AuthService($user))->removeAllSession();
         $this->info("!!!重置成功!!!");
         $this->info("新密码为：{$password}，请尽快修改密码。");
     }

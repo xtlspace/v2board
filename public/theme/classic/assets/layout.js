@@ -1,6 +1,6 @@
 import { h, icon } from './lib/dom.js';
 import { t } from './lib/i18n.js';
-import { fetchUser, cachedUser, logout } from './lib/api.js';
+import { fetchUser, cachedUser, logoutSession } from './lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from './lib/router.js';
 
 const MENU = [
@@ -81,8 +81,8 @@ function userMenu(user) {
         h('button', {
             class: 'dropdown-item',
             type: 'button',
-            onClick: async () => {
-                logout();
+            onClick: () => {
+                logoutSession();
                 navigate('/login');
             }
         }, icon('logout', 15), h('span', {}, t('登出')))

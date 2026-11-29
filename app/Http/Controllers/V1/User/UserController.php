@@ -30,8 +30,13 @@ class UserController extends Controller
             abort(500, __('The user does not exist'));
         }
         $authService = new AuthService($user);
+        $sessions = $authService->getSessions();
+        $currentSession = (string) ($request->user['token_session'] ?? '');
+        foreach ($sessions as $sessionId => $meta) {
+            $sessions[$sessionId]['is_current'] = $currentSession !== '' && (string) $sessionId === $currentSession;
+        }
         return response([
-            'data' => $authService->getSessions()
+            'data' => $sessions
         ]);
     }
 
@@ -44,6 +49,15 @@ class UserController extends Controller
         $authService = new AuthService($user);
         return response([
             'data' => $authService->removeSession($request->input('session_id'))
+        ]);
+    }
+
+    public function logout(Request $request)
+    {
+        $authorization = $request->input('auth_data') ?? $request->header('authorization');
+        AuthService::removeAuthData($authorization);
+        return response([
+            'data' => true
         ]);
     }
 
@@ -159,12 +173,13 @@ class UserController extends Controller
         DB::beginTransaction();
 
         try {
-            $user = User::find($request->user['id']);
+            $user = User::lockForUpdate()->find($request->user['id']);
             if (!$user) {
                 abort(500, __('The user does not exist'));
             }
             $giftcard_input = $request->giftcard;
-            $giftcard = Giftcard::where('code', $giftcard_input)->first();
+            // 锁住礼品卡，避免并发兑换突破 limit_use / used_user_ids 限制。
+            $giftcard = Giftcard::where('code', $giftcard_input)->lockForUpdate()->first();
 
             if (!$giftcard) {
                 abort(500, __('The gift card does not exist'));

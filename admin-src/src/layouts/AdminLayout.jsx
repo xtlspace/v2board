@@ -48,6 +48,8 @@ export default function AdminLayout() {
   }, [dark])
 
   const logout = () => {
+    // 立即清理本地登录态，同时后台请求注销服务端会话。
+    api.logout()
     clearToken()
     navigate('/login', { replace: true })
   }
