@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Button, Input, message, Spin } from 'antd'
+import { Button, Input, Space, Tag, message, Spin } from 'antd'
+import { IdcardOutlined, ShoppingCartOutlined, LineChartOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { Block } from '../components/ui'
 import { portraitUrl as portraitBase } from '../settings'
@@ -60,24 +61,33 @@ export default function TicketDetail() {
       <Block title={ticket ? `#${ticket.id} ${ticket.subject}` : '工单详情'}>
         {ticket ? (
           <div>
+            <Space wrap size={8} className="mb-3">
+              <Button type="primary" icon={<IdcardOutlined />} href={portraitUrl} target="_blank" rel="noreferrer">
+                TA的画像
+              </Button>
+              <Button type="primary" icon={<ShoppingCartOutlined />} onClick={() => navigate(`/order?user_id=${ticket.user_id}`)}>
+                他的订单
+              </Button>
+              <Button type="primary" icon={<LineChartOutlined />} onClick={() => navigate(`/user?user_id=${ticket.user_id}&traffic=1`)}>
+                他的流量记录
+              </Button>
+            </Space>
             <div className="d-flex flex-wrap align-items-center mb-3" style={{ gap: 16 }}>
               <span>用户：{user.email || `#${ticket.user_id}`}</span>
               <span>级别：{ticketLevelText[ticket.level] || ticket.level}</span>
               <span>状态：{ticketStatusText[ticket.status] || ticket.status}</span>
               <span>创建：{time(ticket.created_at, 'YYYY/MM/DD HH:mm')}</span>
-              <a href={portraitUrl} target="_blank" rel="noreferrer">TA的画像</a>
-              <a onClick={() => navigate(`/order?user_id=${ticket.user_id}`)}>他的订单</a>
-              <a onClick={() => navigate(`/user?user_id=${ticket.user_id}&traffic=1`)}>他的流量记录</a>
             </div>
             <div className="v2board-ticket-messages">
               {(ticket.message || []).map((item) => (
                 <div
                   key={item.id}
                   className={`p-3 mb-3 rounded v2board-ticket-msg ${item.is_me ? 'v2board-bubble-me' : 'v2board-bubble-user'}`}
-                  style={{ marginLeft: item.is_me ? 40 : 0, marginRight: item.is_me ? 0 : 40 }}
+                  style={{ marginLeft: item.is_me ? 56 : 0, marginRight: item.is_me ? 0 : 56 }}
                 >
-                  <div className="text-muted font-size-sm mb-2">
-                    {item.is_me ? '管理员' : '用户'} · {time(item.created_at, 'YYYY/MM/DD HH:mm')}
+                  <div className="text-muted font-size-sm mb-2 v2board-msg-meta">
+                    {item.is_me ? <Tag color="blue">管理员</Tag> : <Tag>用户</Tag>}
+                    {time(item.created_at, 'YYYY/MM/DD HH:mm')}
                   </div>
                   <div style={{ whiteSpace: 'pre-wrap' }}>{item.message}</div>
                 </div>

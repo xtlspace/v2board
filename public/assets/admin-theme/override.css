@@ -135,14 +135,43 @@
   background: #e7f1ff;
 }
 
+.v2board-ticket-messages .v2board-ticket-msg {
+  max-width: 82%;
+  border: 1px solid transparent;
+  line-height: 1.6;
+}
+
 .v2board-ticket-messages .v2board-bubble-user {
-  background: #f0f3f8 !important;
-  color: #495057;
+  background: #f5f7fa !important;
+  border-color: #e3e8f0;
+  color: #333;
+  border-radius: 2px 10px 10px 10px !important;
 }
 
 .v2board-ticket-messages .v2board-bubble-me {
-  background: #e7f1ff !important;
-  color: #343a40;
+  background: #e8f2ff !important;
+  border-color: #c3dcff;
+  border-left: 3px solid #1677ff;
+  color: #1f3a5f;
+  border-radius: 10px 2px 10px 10px !important;
+}
+
+.v2board-ticket-messages .v2board-msg-meta .ant-tag {
+  margin-right: 6px;
+}
+
+@media (max-width: 575.98px) {
+  .v2board-ticket-messages .v2board-ticket-msg {
+    max-width: 92%;
+  }
+
+  .v2board-ticket-messages .v2board-bubble-me {
+    margin-left: 16px !important;
+  }
+
+  .v2board-ticket-messages .v2board-bubble-user {
+    margin-right: 16px !important;
+  }
 }
 
 .v2board-ticket-messages .rounded {
@@ -210,6 +239,16 @@ body.v2board-dark #page-container canvas {
 
 .v2board-node-status .ant-badge-status-processing {
   animation: v2boardStatusPulse 1.2s infinite ease-in-out;
+}
+
+/* 路由管理：引用节点标签，缩小尺寸以便在单元格内换行 */
+.v2board-node-ref-tag {
+  margin-right: 0 !important;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+  border-radius: 3px;
+  cursor: pointer;
 }
 
 /* 拖动排序：拖动图标、拖动中的行和虚线落点 */

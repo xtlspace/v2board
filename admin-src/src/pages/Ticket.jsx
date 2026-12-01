@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Input, Radio, Space, message, Popconfirm } from 'antd'
+import { Button, Input, Radio, Space, Tag, message, Popconfirm } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { DataTable, TableBlock } from '../components/ui'
@@ -67,13 +67,11 @@ export default function Ticket() {
       key: 'status',
       render: (_, row) =>
         row.status === 1 ? (
-          <span>
-            <span className="badge badge-success mr-1" /> 已关闭
-          </span>
+          <Tag>已关闭</Tag>
+        ) : row.reply_status ? (
+          <Tag color="blue">已回复</Tag>
         ) : (
-          <span>
-            <span className={`badge ${row.reply_status ? 'badge-info' : 'badge-danger'} mr-1`} /> {row.reply_status ? '已回复' : '待回复'}
-          </span>
+          <Tag color="red">待回复</Tag>
         )
     },
     { title: '创建时间', dataIndex: 'created_at', key: 'created_at', render: (v) => time(v, 'YYYY/MM/DD HH:mm') },
