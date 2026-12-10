@@ -121,7 +121,7 @@ function couponDiscount(coupon, base) {
     return 0;
 }
 
-function openSubscribe(plan, options) {
+export function openSubscribe(plan, options) {
     const currentPlanId = options.currentPlanId;
     const periods = availablePeriods(plan, currentPlanId);
     if (!periods.length) {

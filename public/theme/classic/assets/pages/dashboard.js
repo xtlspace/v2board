@@ -1,7 +1,8 @@
 import { h, icon, formatBytes, formatDate, formatLongDate, daysBetween, hoursBetween, nowSeconds, raw, base64Url } from '../lib/dom.js';
 import { t } from '../lib/i18n.js';
-import { api, fetchSubscribe, subscribeUrlFrom, clearCaches } from '../lib/api.js?v=1.7.5.2685.2237';
+import { api, fetchSubscribe, subscribeUrlFrom, clearCaches, cachedUser } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
+import { openSubscribe } from './plan.js';
 import {
     alert, button, confirmDialog, copyButton, emptyBlock, errorBlock, loadingBlock,
     modal, progress, qrImage, toast
@@ -104,6 +105,20 @@ function subscriptionCard(subscribe, options) {
     const tone = percent >= 99 ? 'danger' : percent >= 80 ? 'warning' : '';
     const hasPlan = Boolean(subscribe && subscribe.plan_id && subscribe.plan);
     const expired = Boolean(subscribe && subscribe.expired_at && Number(subscribe.expired_at) <= nowSeconds());
+    const hasResetPackage = Boolean(subscribe && subscribe.plan
+        && subscribe.plan.reset_price !== null
+        && subscribe.plan.reset_price !== undefined);
+    const isOnetimePlan = Boolean(subscribe && subscribe.plan
+        && subscribe.plan.onetime_price !== null
+        && subscribe.plan.onetime_price !== undefined);
+    // 未配置重置包时，如果续费事件会重置流量，也可以通过续费当前订阅来重置已用流量。
+    const renewResetAvailable = Boolean(hasPlan
+        && !hasResetPackage
+        && !isOnetimePlan
+        && subscribe.plan.renew
+        && subscribe.renew_reset_traffic
+        && !expired);
+    const resetTrafficAvailable = !expired && (hasResetPackage || renewResetAvailable);
 
     const resetLink = hasPlan ? h('button', {
         class: 'reset-link',
@@ -161,7 +176,7 @@ function subscriptionCard(subscribe, options) {
     const actions = h('div', { class: 'btn-group mt-24' },
         button(t('购买订阅'), { type: 'primary', onClick: () => navigate('/plan'), iconName: 'gift' }),
         button(t('续费'), { onClick: () => navigate('/plan') }),
-        subscribe.plan && subscribe.plan.reset_price !== null && subscribe.plan.reset_price !== undefined && !expired
+        resetTrafficAvailable
             ? button(t('重置已用流量'), { onClick: options.onResetTraffic })
             : null
     );
@@ -525,12 +540,24 @@ export async function mount(el) {
 
     const onResetTraffic = async () => {
         if (!subscribe.plan) return;
+        const renewMode = (subscribe.plan.reset_price === null || subscribe.plan.reset_price === undefined)
+            && Boolean(subscribe.renew_reset_traffic);
         const ok = await confirmDialog({
-            title: t('确定重置当前已用流量？'),
-            content: t('点击「确定」将会跳转到收银台，支付订单后系统将会清空您当月已使用流量。'),
+            title: t(renewMode ? '确定续费当前订阅？' : '确定重置当前已用流量？'),
+            content: t(renewMode
+                ? '点击「确定」将续费当前订阅，支付订单后系统将会清空您当月已使用流量并续期。'
+                : '点击「确定」将会跳转到收银台，支付订单后系统将会清空您当月已使用流量。'),
             okText: t('确定')
         });
         if (!ok) return;
+        if (renewMode) {
+            const user = cachedUser();
+            openSubscribe(subscribe.plan, {
+                currentPlanId: subscribe.plan_id,
+                balance: user ? user.balance : 0
+            });
+            return;
+        }
         try {
             const response = await api.post('/user/order/save', {
                 plan_id: subscribe.plan.id,

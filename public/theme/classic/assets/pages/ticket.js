@@ -14,7 +14,7 @@ function newTicketModal(onCreated) {
         { value: '1', label: t('中') },
         { value: '2', label: t('高') }
     ], '0');
-    const message = textarea({ placeholder: t('请描述你遇到的问题'), rows: 6 });
+    const message = textarea({ placeholder: t('请描述您遇到的问题、设备、本地网络环境、具体报错信息；非站内教程客户端请自行排查解决。'), rows: 6 });
 
     const submit = button(t('提交'), {
         type: 'primary',
