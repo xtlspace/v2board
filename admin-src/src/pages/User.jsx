@@ -13,7 +13,6 @@ import {
   Dropdown,
   Menu,
   Drawer,
-  DatePicker,
   Descriptions
 } from 'antd'
 import { FilterOutlined, DownOutlined } from '@ant-design/icons'
@@ -21,6 +20,7 @@ import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import { api } from '../api/client'
 import { DataTable, TableBlock } from '../components/ui'
+import DatePicker from '../components/DatePicker'
 import { copyText, download, money, time } from '../utils'
 import { portraitUrl } from '../settings'
 

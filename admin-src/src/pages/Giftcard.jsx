@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Input, Modal, Select, DatePicker, message, Popconfirm } from 'antd'
+import { Button, Input, Modal, Select, message, Popconfirm } from 'antd'
 import dayjs from 'dayjs'
 import { api } from '../api/client'
 import { DataTable, TableBlock } from '../components/ui'
+import DatePicker from '../components/DatePicker'
 import { copyText, download } from '../utils'
 
 const { RangePicker } = DatePicker
