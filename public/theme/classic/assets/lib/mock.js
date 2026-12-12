@@ -314,7 +314,7 @@ const state = {
             { key: 'la', label: '洛杉矶', country: '美国', city: '洛杉矶', lat: 34.05, lng: -118.24, count: 1, online: true, nodes: [{ id: 7, name: '美国 01 | 洛杉矶', online: true }] },
             { key: 'fra', label: '法兰克福', country: '德国', city: '法兰克福', lat: 50.11, lng: 8.68, count: 1, online: false, nodes: [{ id: 8, name: '德国 01 | 法兰克福', online: false }] }
         ],
-        stats: { nodes: 8, regions: 5, online: 4 }
+        stats: { nodes: 8, regions: 5 }
     },
     guestOrder: null
 };

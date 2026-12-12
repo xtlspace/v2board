@@ -131,17 +131,11 @@ class NodeLocationService
             return strcmp($a['label'], $b['label']);
         });
 
-        $onlineCount = 0;
-        foreach ($locations as $location) {
-            $onlineCount += $location['online'] ? 1 : 0;
-        }
-
         return [
             'locations' => $locations,
             'stats' => [
                 'nodes' => $seenNodes,
                 'regions' => count($locations),
-                'online' => $onlineCount,
             ],
         ];
     }

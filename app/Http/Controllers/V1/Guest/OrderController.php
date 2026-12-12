@@ -135,7 +135,6 @@ class OrderController extends Controller
             'password' => $plainPassword,
             'token_hash' => hash('sha256', $guestToken),
             'user_id' => $user->id,
-            'plan_id' => $plan->id,
         ]);
         $this->recordRegisterLimit($request);
 
@@ -271,8 +270,6 @@ class OrderController extends Controller
                 'status' => 3,
                 'email' => $user->email,
                 'password' => $password,
-                'token' => $auth['token'] ?? '',
-                'scope' => $auth['scope'] ?? 'user',
                 'auth_data' => $auth['auth_data'] ?? '',
             ]
         ]);

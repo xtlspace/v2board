@@ -1,5 +1,4 @@
 import { h, money, formatDate, copyText, setCurrencySymbol } from '../lib/dom.js';
-import { t } from '../lib/i18n.js';
 import { api, setAuthData, clearCaches, fetchGuestConfig } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
 import {

@@ -23,7 +23,6 @@ class GuestOrderService
     public function put(string $tradeNo, array $data): void
     {
         $payload = array_merge([
-            'created_at' => time(),
             'notified_at' => null,
         ], $data);
         $payload['password'] = Crypt::encryptString((string) $payload['password']);
