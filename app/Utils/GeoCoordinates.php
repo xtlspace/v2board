@@ -191,6 +191,15 @@ class GeoCoordinates
         [['肯尼亚', 'kenya', 'ke'], -1.29, 36.82, '肯尼亚'],
     ];
 
+    /**
+     * 港澳台按具体地区展示，不参与「国家 = 中国」的合并
+     */
+    private const SPECIAL_REGIONS = [
+        [['香港', 'hong kong', 'hongkong', 'hk'], 22.32, 114.17, '香港'],
+        [['澳门', '澳门特别行政区', 'macau', 'macao', 'mo'], 22.20, 113.54, '澳门'],
+        [['台湾', '台湾省', 'taiwan', 'tw'], 23.70, 120.96, '台湾'],
+    ];
+
     public static function locate(?array $info): ?array
     {
         if (!$info) {
@@ -199,6 +208,20 @@ class GeoCoordinates
         $city = (string) ($info['city'] ?? '');
         $region = (string) ($info['region'] ?? '');
         $country = (string) ($info['country'] ?? '');
+
+        $special = self::match(self::SPECIAL_REGIONS, $city)
+            ?? self::match(self::SPECIAL_REGIONS, $region)
+            ?? self::match(self::SPECIAL_REGIONS, $country);
+        if ($special) {
+            return [
+                'lat' => $special[0],
+                'lng' => $special[1],
+                'label' => $special[2],
+                'level' => 'special',
+                'country' => $special[2],
+            ];
+        }
+
         $countryHit = self::match(self::COUNTRIES, $country);
         $countryLabel = $countryHit ? $countryHit[2] : $country;
 
@@ -232,6 +255,17 @@ class GeoCoordinates
      */
     public static function fromText(string $text): ?array
     {
+        $special = self::match(self::SPECIAL_REGIONS, $text);
+        if ($special) {
+            return [
+                'lat' => $special[0],
+                'lng' => $special[1],
+                'label' => $special[2],
+                'level' => 'special',
+                'country' => $special[2],
+            ];
+        }
+
         $countryHit = self::match(self::COUNTRIES, $text);
         $countryLabel = $countryHit ? $countryHit[2] : '';
         $hit = self::match(self::CITIES, $text);
@@ -289,6 +323,7 @@ class GeoCoordinates
     private static function normalize(string $value): string
     {
         $value = mb_strtolower(trim($value));
+        $value = str_replace(['澳門', '臺灣', '臺'], ['澳门', '台湾', '台'], $value);
         $value = str_replace([' ', "\t", "\n", '-', '_', '.', ',', '，', '。', '·'], '', $value);
         $value = str_replace(['特别行政区', '自治区', '市', '都', '省'], '', $value);
         return $value;

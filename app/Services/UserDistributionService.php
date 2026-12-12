@@ -115,7 +115,7 @@ class UserDistributionService
 
         $info = $location->find($ip);
         if (!$info) {
-            Cache::put($cacheKey, false, 604800);
+            Cache::put($cacheKey, false, IPLocation::LOCATION_CACHE_FAIL_TTL);
             return null;
         }
 
@@ -139,7 +139,7 @@ class UserDistributionService
         $province = $special ? $region : self::normalizeProvince($region);
 
         if ($country === '' && $province === null) {
-            Cache::put($cacheKey, false, 604800);
+            Cache::put($cacheKey, false, IPLocation::LOCATION_CACHE_FAIL_TTL);
             return null;
         }
         if ($special || $province !== null) {
@@ -155,7 +155,7 @@ class UserDistributionService
             'provider' => self::classifyProvider($isp),
             'mainland' => $province !== null && !$special,
         ];
-        Cache::put($cacheKey, $result, 604800);
+        Cache::put($cacheKey, $result, IPLocation::LOCATION_CACHE_TTL);
 
         return $result;
     }

@@ -9,6 +9,11 @@ use Illuminate\Support\Facades\Cache;
 
 class IPLocation
 {
+    /** 定位成功缓存 1 小时 */
+    public const LOCATION_CACHE_TTL = 3600;
+    /** 定位失败 / 无结果缓存 1 分钟 */
+    public const LOCATION_CACHE_FAIL_TTL = 60;
+
     private $searcher = null;
     private $searcherError = null;
     private $forceSource = null;
@@ -88,7 +93,7 @@ class IPLocation
         if ($source === 'online') {
             $result = $this->findOnline($ip);
             if ($result !== null) {
-                return $result;
+                return $this->normalizeSpecialRegion($result);
             }
             // 强制在线（单用户重新定位）时失败不回退
             if ($this->forceSource === 'online') {
@@ -96,7 +101,50 @@ class IPLocation
             }
         }
 
-        return $this->findLocal($ip);
+        $result = $this->findLocal($ip);
+        return $result === null ? null : $this->normalizeSpecialRegion($result);
+    }
+
+    /**
+     * 港澳台统一为具体地区名，避免直接按「中国」处理
+     */
+    private function normalizeSpecialRegion(array $info): array
+    {
+        foreach (['region', 'city', 'country'] as $key) {
+            $name = self::specialRegionName((string) ($info[$key] ?? ''));
+            if ($name !== null) {
+                $info['region'] = $name;
+                break;
+            }
+        }
+        return $info;
+    }
+
+    private static function specialRegionName(string $value): ?string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+        $value = strtolower(str_replace(['澳門', '臺灣', '臺'], ['澳门', '台湾', '台'], $value));
+        if (in_array($value, ['hk', 'mo', 'tw'], true)) {
+            return ['hk' => '香港', 'mo' => '澳门', 'tw' => '台湾'][$value];
+        }
+        foreach ([
+            '香港' => '香港',
+            'hong kong' => '香港',
+            'hongkong' => '香港',
+            '澳门' => '澳门',
+            'macau' => '澳门',
+            'macao' => '澳门',
+            '台湾' => '台湾',
+            'taiwan' => '台湾',
+        ] as $needle => $name) {
+            if (mb_strpos($value, $needle) !== false) {
+                return $name;
+            }
+        }
+        return null;
     }
 
     private function sourceFor(string $ip): string
@@ -176,7 +224,7 @@ class IPLocation
                 $json = json_decode((string) $response->getBody(), true);
                 $parsed = is_array($json) ? $provider->parse($json) : null;
                 if ($parsed !== null) {
-                    Cache::put($cacheKey, $parsed, 7 * 86400);
+                    Cache::put($cacheKey, $parsed, self::LOCATION_CACHE_TTL);
                     return $parsed;
                 }
                 $errors[] = $provider->name() . ' 无有效结果';
@@ -185,7 +233,7 @@ class IPLocation
             }
         }
 
-        Cache::put($cacheKey, false, 600);
+        Cache::put($cacheKey, false, self::LOCATION_CACHE_FAIL_TTL);
         $this->lastError = '在线接口失败：' . implode('；', array_slice($errors, 0, 3));
         return null;
     }

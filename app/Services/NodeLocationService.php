@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\Cache;
 class NodeLocationService
 {
     private const CACHE_KEY = 'GUEST_NODE_LOCATIONS_V1';
-    private const CACHE_TTL = 600;
 
     public function getLocations(): array
     {
@@ -29,7 +28,8 @@ class NodeLocationService
         }
 
         $data = $this->build();
-        Cache::put($cacheKey, $data, empty($data['locations']) ? 120 : self::CACHE_TTL);
+        $ttl = empty($data['locations']) ? IPLocation::LOCATION_CACHE_FAIL_TTL : IPLocation::LOCATION_CACHE_TTL;
+        Cache::put($cacheKey, $data, $ttl);
         return $data;
     }
 
@@ -93,13 +93,21 @@ class NodeLocationService
                     if (IpNormalizer::isLan($ip)) {
                         continue;
                     }
-                    $geo = Cache::remember($geoCachePrefix . md5($ip), 86400, function () use ($ipLocation, $ip) {
+                    $geoKey = $geoCachePrefix . md5($ip);
+                    $geo = Cache::get($geoKey, '__miss__');
+                    if ($geo === '__miss__') {
                         try {
-                            return $ipLocation->find($ip);
+                            $value = $ipLocation->find($ip);
                         } catch (\Throwable $e) {
-                            return null;
+                            $value = null;
                         }
-                    });
+                        $geo = $value === null ? false : $value;
+                        $ttl = $geo === false ? IPLocation::LOCATION_CACHE_FAIL_TTL : IPLocation::LOCATION_CACHE_TTL;
+                        Cache::put($geoKey, $geo, $ttl);
+                    }
+                    if ($geo === false) {
+                        $geo = null;
+                    }
                     $coords = GeoCoordinates::locate(is_array($geo) ? $geo : null);
                     if ($coords) {
                         break;
