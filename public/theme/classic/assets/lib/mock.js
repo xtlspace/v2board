@@ -305,7 +305,18 @@ const state = {
         in_nodes: [{ id: 11, name: '香港 01 | BGP' }, { id: 12, name: '香港 02 | IEPL' }],
         out_nodes: [{ id: 13, name: '日本 01 | 东京' }, { id: 14, name: '新加坡 01 | BGP' }],
         rules: [{ id: 1, in_node_id: 11, out_node_id: 14 }]
-    }
+    },
+    nodeLocations: {
+        locations: [
+            { key: 'hk', label: '香港', country: '中国香港', city: '香港', lat: 22.32, lng: 114.17, count: 3, online: true, nodes: [{ id: 1, name: '香港 01 | BGP', online: true }, { id: 2, name: '香港 02 | IEPL', online: true }, { id: 3, name: '香港 03 | CN2', online: true }] },
+            { key: 'tokyo', label: '东京', country: '日本', city: '东京', lat: 35.68, lng: 139.69, count: 2, online: true, nodes: [{ id: 4, name: '日本 01 | 东京', online: true }, { id: 5, name: '日本 02 | 大阪', online: true }] },
+            { key: 'sg', label: '新加坡', country: '新加坡', city: '新加坡', lat: 1.35, lng: 103.82, count: 1, online: true, nodes: [{ id: 6, name: '新加坡 01 | BGP', online: true }] },
+            { key: 'la', label: '洛杉矶', country: '美国', city: '洛杉矶', lat: 34.05, lng: -118.24, count: 1, online: true, nodes: [{ id: 7, name: '美国 01 | 洛杉矶', online: true }] },
+            { key: 'fra', label: '法兰克福', country: '德国', city: '法兰克福', lat: 50.11, lng: 8.68, count: 1, online: false, nodes: [{ id: 8, name: '德国 01 | 法兰克福', online: false }] }
+        ],
+        stats: { nodes: 8, regions: 5, online: 4 }
+    },
+    guestOrder: null
 };
 
 if (typeof window !== 'undefined') {
@@ -400,6 +411,96 @@ export async function mockRequest(method, path, data = {}) {
     }
     if (path === '/guest/comm/config') {
         return response({ data: state.guestConfig });
+    }
+    if (path === '/guest/plan/fetch') {
+        return response({ data: state.plans.filter(plan => Number(plan.show) === 1) });
+    }
+    if (path === '/guest/notice/purchase') {
+        return response({
+            data: [{
+                id: 99,
+                title: '购买须知',
+                content: '<p>请确认已阅读套餐说明与退款规则。</p>',
+                tags: ['购买'],
+                show: 1,
+                created_at: now - 3600,
+                updated_at: now - 3600
+            }]
+        });
+    }
+    if (path === '/guest/notice/home') {
+        return response({
+            data: [{
+                id: 100,
+                title: '欢迎来到 V2Board',
+                content: '<p>新用户下单前请先阅读购买须知，遇到问题可通过工单联系我们。</p>',
+                tags: ['首页'],
+                show: 1,
+                created_at: now - 1800,
+                updated_at: now - 1800
+            }]
+        });
+    }
+    if (path === '/guest/server/locations') {
+        return response({ data: state.nodeLocations });
+    }
+    if (path === '/guest/order/getPaymentMethod') {
+        return response({
+            data: [
+                { id: 1, name: '支付宝', payment: 'Epay', icon: '', handling_fee_fixed: 0, handling_fee_percent: 0 },
+                { id: 2, name: '微信支付', payment: 'EpayWX', icon: '', handling_fee_fixed: 0, handling_fee_percent: 1.5 },
+                { id: 3, name: 'USDT', payment: 'BEasyPaymentUSDT', icon: '', handling_fee_fixed: 0, handling_fee_percent: 0 }
+            ]
+        });
+    }
+    if (path === '/guest/order/save') {
+        const plan = state.plans.find(item => String(item.id) === String(query.plan_id));
+        if (!plan) fail('Subscription plan does not exist');
+        const price = plan[query.period];
+        if (price === null || price === undefined) fail('This payment period cannot be purchased, please choose another period');
+        if (String(query.email).toLowerCase() === state.user.email) {
+            fail('This email is already registered, please log in to purchase');
+        }
+        const tradeNo = `G${Date.now()}`;
+        state.guestOrder = {
+            id: 1,
+            trade_no: tradeNo,
+            plan_id: plan.id,
+            period: query.period,
+            total_amount: price,
+            status: 0,
+            created_at: now,
+            handling_amount: null,
+            plan: { id: plan.id, name: plan.name, transfer_enable: plan.transfer_enable }
+        };
+        return response({ data: { trade_no: tradeNo, guest_token: 'mock-guest-token', email: query.email } });
+    }
+    if (path === '/guest/order/detail') {
+        if (!state.guestOrder || state.guestOrder.trade_no !== query.trade_no) fail('Order does not exist');
+        return response({ data: state.guestOrder });
+    }
+    if (path === '/guest/order/check') {
+        if (!state.guestOrder || state.guestOrder.trade_no !== query.trade_no) fail('Order does not exist');
+        return response({ data: state.guestOrder.status });
+    }
+    if (path === '/guest/order/checkout') {
+        if (!state.guestOrder) fail('Order does not exist');
+        state.guestOrder.status = 3;
+        return response({ type: 2, data: true });
+    }
+    if (path === '/guest/order/result') {
+        if (!state.guestOrder) fail('Order does not exist');
+        return response({
+            data: {
+                status: state.guestOrder.status,
+                email: 'guest@example.com',
+                password: 'DemoPass2026',
+                auth_data: 'mock-auth-data'
+            }
+        });
+    }
+    if (path === '/guest/order/stripeKey') {
+        return response({ data: 'pk_test_mock' });
     }
     if (path === '/user/comm/config') {
         return response({ data: state.commConfig });
@@ -635,6 +736,16 @@ export async function mockRequest(method, path, data = {}) {
         return response({ data: true });
     }
     if (path === '/user/coupon/check') {
+        if (!query.code) fail('Coupon cannot be empty');
+        if (String(query.code).toUpperCase() === 'DEMO10') {
+            return response({ data: { id: 1, code: 'DEMO10', type: 2, value: 10, show: 1 } });
+        }
+        if (String(query.code).toUpperCase() === 'SAVE5') {
+            return response({ data: { id: 2, code: 'SAVE5', type: 1, value: 500, show: 1 } });
+        }
+        fail('Invalid coupon');
+    }
+    if (path === '/guest/coupon/check') {
         if (!query.code) fail('Coupon cannot be empty');
         if (String(query.code).toUpperCase() === 'DEMO10') {
             return response({ data: { id: 1, code: 'DEMO10', type: 2, value: 10, show: 1 } });

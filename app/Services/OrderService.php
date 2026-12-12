@@ -97,6 +97,12 @@ class OrderService
         }
 
         DB::commit();
+
+        $guestService = new GuestOrderService();
+        $guest = $guestService->get((string) $order->trade_no);
+        if ($guest) {
+            $guestService->sendRegisterMail($order, $guest, $plan ? $plan->name : null);
+        }
     }
 
 
@@ -328,6 +334,20 @@ class OrderService
             }
         }
         DB::commit();
+
+        if ($wasPending) {
+            $guestService = new GuestOrderService();
+            $guest = $guestService->get((string) $order->trade_no);
+            if ($guest) {
+                $hasPaidOrder = Order::where('user_id', $order->user_id)
+                    ->whereIn('status', [1, 3])
+                    ->exists();
+                if (!$hasPaidOrder) {
+                    User::where('id', $order->user_id)->delete();
+                }
+                $guestService->forget((string) $order->trade_no, $guest['email'] ?? null);
+            }
+        }
         return true;
     }
 

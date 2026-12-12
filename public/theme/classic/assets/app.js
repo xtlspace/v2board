@@ -10,17 +10,21 @@ import { button, card, errorBlock, loadingBlock } from './lib/ui.js';
 import * as login from './pages/login.js?v=1.7.5.2685.2253';
 import * as register from './pages/register.js?v=1.7.5.2685.2253';
 import * as forget from './pages/forget.js?v=1.7.5.2685.2253';
-import * as dashboard from './pages/dashboard.js?v=1.7.5.2685.2253';
-import * as plan from './pages/plan.js?v=1.7.5.2685.2253';
+import * as dashboard from './pages/dashboard.js?v=1.7.5.2685.2281';
+import * as plan from './pages/plan.js?v=1.7.5.2685.2280';
 import * as order from './pages/order.js?v=1.7.5.2685.2253';
 import * as node from './pages/node.js?v=1.7.5.2685.2253';
 import * as dialer from './pages/dialer.js?v=1.7.5.2685.2253';
 import * as ticket from './pages/ticket.js?v=1.7.5.2685.2253';
 import * as knowledge from './pages/knowledge.js?v=1.7.5.2685.2253';
 import * as traffic from './pages/traffic.js?v=1.7.5.2685.2253';
-import * as invite from './pages/invite.js?v=1.7.5.2685.2253';
+import * as invite from './pages/invite.js?v=1.7.5.2685.2269';
 import * as profile from './pages/profile.js?v=1.7.5.2685.2253';
+import * as home from './pages/home.js?v=1.7.5.2685.2286';
+import * as pay from './pages/pay.js?v=1.7.5.2685.2286';
 
+defineRoute({ path: '/', bare: true, title: '首页', page: home });
+defineRoute({ path: '/pay/:tradeNo', bare: true, title: '支付', page: pay });
 defineRoute({ path: '/login', guest: true, title: '登入', page: login });
 defineRoute({ path: '/register', guest: true, title: '注册', page: register });
 defineRoute({ path: '/forgetpassword', guest: true, title: '忘记密码', page: forget });
@@ -68,11 +72,6 @@ function render() {
     const location = currentLocation();
     const path = location.path;
 
-    if (path === '/' || path === '') {
-        navigate('/dashboard', { replace: true });
-        return;
-    }
-
     const matched = resolve(path);
     if (!matched) {
         notFound();
@@ -100,8 +99,9 @@ function render() {
     const root = document.getElementById('root');
     if (!root) return;
 
-    if (route.guest) {
+    if (route.guest || route.bare) {
         document.title = `${t(route.title)} - ${(window.settings && window.settings.title) || 'V2Board'}`;
+        document.body.classList.toggle('v2board-bare-page', Boolean(route.bare));
         const container = h('div', {});
         root.replaceChildren(container);
         mountPage(route, params, query, container).catch(error => {
@@ -110,6 +110,7 @@ function render() {
         window.scrollTo(0, 0);
         return;
     }
+    document.body.classList.remove('v2board-bare-page');
 
     const content = h('div', { class: 'stack' }, loadingBlock());
     const shell = renderShell({
@@ -136,5 +137,9 @@ window.addEventListener('unhandledrejection', event => {
         console.error('[classic-theme]', reason);
     }
 });
+
+if (!window.location.hash) {
+    window.location.replace('#/');
+}
 
 startRouter(render);

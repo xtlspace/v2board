@@ -10,7 +10,7 @@ import { transferModal } from '../lib/transfer.js';
 
 function inviteLink(code) {
     const base = window.location.href.split('#')[0];
-    return `${base}#/register?code=${encodeURIComponent(code)}`;
+    return `${base}#/?code=${encodeURIComponent(code)}`;
 }
 
 function generateModal(onDone) {
@@ -248,7 +248,7 @@ export async function mount(el) {
                 body: h('div', {},
                     h('div', { class: 'field-hint mb-12' }, t('佣金将会在确认后会到达你的佣金账户。')),
                     codeItems,
-                    h('div', { class: 'field-hint mt-12' }, t('将邀请链接分享给朋友，注册后即可获得佣金。'))
+                    h('div', { class: 'field-hint mt-12' }, t('将邀请链接分享给朋友，下单后即可获得佣金。'))
                 )
             })
         ];

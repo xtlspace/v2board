@@ -2,10 +2,10 @@ import { h, raw, money, formatBytes, formatLongDate, icon } from '../lib/dom.js'
 import { t } from '../lib/i18n.js';
 import { api, fetchUser, fetchSubscribe, fetchCommConfig } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
-import {
-    alert, button, emptyBlock, input, loadingBlock, modal,
+import { alert, button, emptyBlock, input, loadingBlock, modal,
     periodLabel, tag, toast, errorBlock
 } from '../lib/ui.js';
+import { showPurchaseNotice } from '../lib/purchaseNotice.js?v=1.7.5.2685.2280';
 
 const PERIODS = [
     'month_price',
@@ -229,6 +229,8 @@ export function openSubscribe(plan, options) {
     const submit = button(t('下单'), {
         type: 'primary',
         onClick: async () => {
+            const noticeOk = await showPurchaseNotice();
+            if (!noticeOk) return;
             submit.disabled = true;
             const original = submit.innerHTML;
             submit.textContent = t('提交中...');
@@ -262,7 +264,7 @@ export function openSubscribe(plan, options) {
     });
 }
 
-export async function mount(el) {
+export async function mount(el, ctx = {}) {
     el.replaceChildren(loadingBlock());
 
     const [planResult, userResult, subscribeResult] = await Promise.allSettled([
@@ -373,4 +375,20 @@ export async function mount(el) {
             : null,
         grid
     ));
+
+    // 从首页套餐卡片直接进入时，自动打开对应套餐购买弹窗。
+    const targetPlanId = Number(ctx && ctx.query ? ctx.query.plan_id : 0);
+    if (targetPlanId) {
+        const target = plans.find(plan => Number(plan.id) === targetPlanId);
+        if (!target) {
+            toast(t('订阅计划不存在'), 'error');
+        } else if (target.capacity_limit !== null && target.capacity_limit !== undefined && Number(target.capacity_limit) <= 0) {
+            toast(t('当前套餐已售罄'), 'error');
+        } else {
+            openSubscribe(target, {
+                currentPlanId,
+                balance: user ? user.balance : 0
+            });
+        }
+    }
 }

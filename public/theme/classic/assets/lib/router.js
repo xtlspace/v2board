@@ -6,9 +6,9 @@ export function defineRoute(route) {
 }
 
 export function currentLocation() {
-    const raw = (window.location.hash || '').replace(/^#/, '') || '/dashboard';
+    const raw = (window.location.hash || '').replace(/^#/, '') || '/';
     const [pathPart, queryPart = ''] = raw.split('?');
-    const path = pathPart || '/dashboard';
+    const path = pathPart || '/';
     const query = {};
     new URLSearchParams(queryPart).forEach((value, key) => {
         query[key] = value;

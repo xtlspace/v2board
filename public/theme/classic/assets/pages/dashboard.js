@@ -282,11 +282,28 @@ function dismissNotice(notice) {
     }
 }
 
-function isPopupNotice(notice) {
-    return String(notice.tags || '')
+function noticeTags(notice) {
+    const tags = notice && notice.tags;
+    if (Array.isArray(tags)) {
+        return tags.map(tag => String(tag).trim()).filter(Boolean);
+    }
+    return String(tags || '')
         .split(',')
-        .map(tagName => tagName.trim())
-        .includes('弹窗');
+        .map(tag => tag.trim())
+        .filter(Boolean);
+}
+
+function isPurchaseNotice(notice) {
+    return noticeTags(notice).includes('购买');
+}
+
+function isHomeNotice(notice) {
+    return noticeTags(notice).includes('首页');
+}
+
+function isPopupNotice(notice) {
+    const tags = noticeTags(notice);
+    return tags.includes('弹窗') && !tags.includes('购买') && !tags.includes('首页');
 }
 
 function autoShowNotice(notices) {
@@ -295,7 +312,9 @@ function autoShowNotice(notices) {
 }
 
 function noticeBanner(notices) {
-    const slides = notices.map(notice => h('button', {
+    const visible = notices.filter(notice => !isPurchaseNotice(notice) && !isHomeNotice(notice));
+    if (!visible.length) return null;
+    const slides = visible.map(notice => h('button', {
         class: 'notice-slide',
         type: 'button',
         'aria-label': notice.title || t('公告'),
