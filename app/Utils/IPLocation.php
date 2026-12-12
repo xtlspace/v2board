@@ -197,21 +197,32 @@ class IPLocation
             return null;
         }
         try {
-            $result = $this->searcher->getIpInfo($ip);
-            if (!$result) {
+            $raw = $this->searcher->memorySearch($ip);
+            $region = is_array($raw) ? (string) ($raw['region'] ?? '') : (string) $raw;
+            $parsed = IpDbSchema::parse($region, $this->mapFor($ip));
+            if ($parsed['country'] === '' && $parsed['region'] === '' && $parsed['city'] === '') {
                 $this->lastError = '本地 IP 库无结果';
                 return null;
             }
             return [
-                'country' => $result['country'] ?? '',
-                'region'  => $result['province'] ?? '',
-                'city'    => $result['city'] ?? '',
-                'isp'     => $result['isp'] ?? '',
+                'country' => $parsed['country'],
+                'region'  => $parsed['region'],
+                'city'    => $parsed['city'],
+                'isp'     => $parsed['isp'],
             ];
         } catch (\Throwable $e) {
             $this->lastError = '本地 IP 库解析失败：' . $e->getMessage();
             return null;
         }
+    }
+
+    /**
+     * 本地库字段映射，未配置时使用默认映射
+     */
+    private function mapFor(string $ip): string
+    {
+        $key = strpos($ip, ':') !== false ? 'ip_db_map_v6' : 'ip_db_map_v4';
+        return (string) config("v2board.$key", '');
     }
 
     private function createSearcher($v4Path, $v6Path)

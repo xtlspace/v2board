@@ -400,9 +400,14 @@ export function mountGlobe(container, locations = [], options = {}) {
             return;
         }
         tip.innerHTML = '';
+        const label = point.label || point.city || '';
+        if (!label) {
+            tip.style.display = 'none';
+            return;
+        }
         const title = document.createElement('div');
         title.className = 'globe-tip-title';
-        title.textContent = point.label || point.city || '';
+        title.textContent = label;
         tip.appendChild(title);
         tip.style.display = 'block';
         const pad = 12;

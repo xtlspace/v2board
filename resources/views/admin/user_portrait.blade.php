@@ -753,8 +753,22 @@
                         <input type="text" id="settingIpDbV6" placeholder="留空使用 ipdata6.xdb，可留空">
                     </div>
                 </div>
-                <p class="text-muted" style="font-size:12px;margin:-4px 0 24px">
+                <p class="text-muted" style="font-size:12px;margin:-4px 0 16px">
                     留空时使用程序目录下的 ipdata.xdb / ipdata6.xdb；相对路径按项目根目录解析。
+                </p>
+
+                <div class="filter-form">
+                    <div class="filter-group" style="flex:1;min-width:340px">
+                        <label>IPv4 字段映射</label>
+                        <input type="text" id="settingIpDbMapV4" placeholder="国家|省份|城市|ISP">
+                    </div>
+                    <div class="filter-group" style="flex:1;min-width:340px">
+                        <label>IPv6 字段映射</label>
+                        <input type="text" id="settingIpDbMapV6" placeholder="国家|省份|城市|ISP">
+                    </div>
+                </div>
+                <p class="text-muted" style="font-size:12px;margin:-4px 0 24px">
+                    IP库字段位置，默认为 <code>国家|省份|城市|ISP</code>
                 </p>
 
                 <div class="toolbar">
@@ -3778,6 +3792,8 @@ function initSettingsTab() {
         document.getElementById('settingIpLookup').value = defaultIpLookup;
         document.getElementById('settingIpDbV4').value = '';
         document.getElementById('settingIpDbV6').value = '';
+        document.getElementById('settingIpDbMapV4').value = '';
+        document.getElementById('settingIpDbMapV6').value = '';
         setSource('settingSourceV4', 'local');
         setSource('settingSourceV6', 'local');
         settingsEnabledProviders = settingsProviderOptions.map(function(p) { return p.key; });
@@ -3803,6 +3819,8 @@ function loadSettings() {
             document.getElementById('settingIpLookup').value = url;
             document.getElementById('settingIpDbV4').value = data.ip_db_v4_path || '';
             document.getElementById('settingIpDbV6').value = data.ip_db_v6_path || '';
+            document.getElementById('settingIpDbMapV4').value = data.ip_db_map_v4 || '';
+            document.getElementById('settingIpDbMapV6').value = data.ip_db_map_v6 || '';
             setSource('settingSourceV4', data.ip_lookup_source_v4 || 'local');
             setSource('settingSourceV6', data.ip_lookup_source_v6 || 'local');
             settingsProviderOptions = data.ip_providers || [];
@@ -3825,6 +3843,8 @@ function testIpLocation() {
     params.set('ip', ip);
     params.set('ip_db_v4_path', document.getElementById('settingIpDbV4').value.trim());
     params.set('ip_db_v6_path', document.getElementById('settingIpDbV6').value.trim());
+    params.set('ip_db_map_v4', document.getElementById('settingIpDbMapV4').value.trim());
+    params.set('ip_db_map_v6', document.getElementById('settingIpDbMapV6').value.trim());
     params.set('ip_lookup_source_v4', selectedSource('settingSourceV4'));
     params.set('ip_lookup_source_v6', selectedSource('settingSourceV6'));
     params.set('ip_lookup_providers', JSON.stringify(collectProviders()));
@@ -3862,6 +3882,8 @@ function saveSettings() {
     params.set('ip_lookup_url', url);
     params.set('ip_db_v4_path', document.getElementById('settingIpDbV4').value.trim());
     params.set('ip_db_v6_path', document.getElementById('settingIpDbV6').value.trim());
+    params.set('ip_db_map_v4', document.getElementById('settingIpDbMapV4').value.trim());
+    params.set('ip_db_map_v6', document.getElementById('settingIpDbMapV6').value.trim());
     params.set('ip_lookup_source_v4', selectedSource('settingSourceV4'));
     params.set('ip_lookup_source_v6', selectedSource('settingSourceV6'));
     params.set('ip_lookup_providers', JSON.stringify(collectProviders()));

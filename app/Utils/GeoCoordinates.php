@@ -199,6 +199,8 @@ class GeoCoordinates
         $city = (string) ($info['city'] ?? '');
         $region = (string) ($info['region'] ?? '');
         $country = (string) ($info['country'] ?? '');
+        $countryHit = self::match(self::COUNTRIES, $country);
+        $countryLabel = $countryHit ? $countryHit[2] : $country;
 
         foreach ([$city, $region] as $value) {
             $hit = self::match(self::CITIES, $value);
@@ -207,15 +209,19 @@ class GeoCoordinates
                     'lat' => $hit[0],
                     'lng' => $hit[1],
                     'label' => $hit[2],
+                    'level' => 'city',
+                    'country' => $countryLabel,
                 ];
             }
         }
-        $hit = self::match(self::COUNTRIES, $country);
+        $hit = $countryHit;
         if ($hit) {
             return [
                 'lat' => $hit[0],
                 'lng' => $hit[1],
                 'label' => $hit[2],
+                'level' => 'country',
+                'country' => $hit[2],
             ];
         }
         return null;
@@ -226,20 +232,25 @@ class GeoCoordinates
      */
     public static function fromText(string $text): ?array
     {
+        $countryHit = self::match(self::COUNTRIES, $text);
+        $countryLabel = $countryHit ? $countryHit[2] : '';
         $hit = self::match(self::CITIES, $text);
         if ($hit) {
             return [
                 'lat' => $hit[0],
                 'lng' => $hit[1],
                 'label' => $hit[2],
+                'level' => 'city',
+                'country' => $countryLabel,
             ];
         }
-        $hit = self::match(self::COUNTRIES, $text);
-        if ($hit) {
+        if ($countryHit) {
             return [
-                'lat' => $hit[0],
-                'lng' => $hit[1],
-                'label' => $hit[2],
+                'lat' => $countryHit[0],
+                'lng' => $countryHit[1],
+                'label' => $countryHit[2],
+                'level' => 'country',
+                'country' => $countryHit[2],
             ];
         }
         return null;

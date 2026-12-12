@@ -20,8 +20,8 @@ import * as knowledge from './pages/knowledge.js?v=1.7.5.2685.2253';
 import * as traffic from './pages/traffic.js?v=1.7.5.2685.2253';
 import * as invite from './pages/invite.js?v=1.7.5.2685.2269';
 import * as profile from './pages/profile.js?v=1.7.5.2685.2253';
-import * as home from './pages/home.js?v=1.7.5.2685.2286';
-import * as pay from './pages/pay.js?v=1.7.5.2685.2287';
+import * as home from './pages/home.js?v=1.7.5.2685.2288';
+import * as pay from './pages/pay.js?v=1.7.5.2685.2288';
 
 defineRoute({ path: '/', bare: true, title: '首页', page: home });
 defineRoute({ path: '/pay/:tradeNo', bare: true, title: '支付', page: pay });

@@ -7,7 +7,7 @@ import {
     periodLabel, select, tag, toast
 } from '../lib/ui.js';
 import { mountRecaptcha } from './auth.js';
-import { mountGlobe } from '../lib/globe.js?v=1.7.5.2685.2276';
+import { mountGlobe } from '../lib/globe.js?v=1.7.5.2685.2288';
 import { showPurchaseNotice } from '../lib/purchaseNotice.js?v=1.7.5.2685.2280';
 import { showHomeNotice } from '../lib/homeNotice.js?v=1.7.5.2685.2284';
 

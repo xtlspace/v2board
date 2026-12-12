@@ -12,6 +12,7 @@ use App\Services\SubRuleMatcher;
 use App\Services\UserDistributionService;
 use App\Utils\ConfigCache;
 use App\Utils\IPLocation;
+use App\Utils\IpDbSchema;
 use App\Utils\IpNormalizer;
 use App\Utils\OnlineIp\ProviderRegistry;
 use Illuminate\Http\Request;
@@ -156,6 +157,8 @@ class UserPortraitController extends Controller
             'ip_lookup_url' => config('v2board.ip_lookup_url', 'https://iplark.com/'),
             'ip_db_v4_path' => (string) config('v2board.ip_db_v4_path', ''),
             'ip_db_v6_path' => (string) config('v2board.ip_db_v6_path', ''),
+            'ip_db_map_v4' => (string) config('v2board.ip_db_map_v4', ''),
+            'ip_db_map_v6' => (string) config('v2board.ip_db_map_v6', ''),
             'ip_lookup_source_v4' => config('v2board.ip_lookup_source_v4', 'local'),
             'ip_lookup_source_v6' => config('v2board.ip_lookup_source_v6', 'local'),
             'ip_lookup_providers' => ProviderRegistry::enabledKeys(),
@@ -195,10 +198,21 @@ class UserPortraitController extends Controller
         $sourceV6 = $request->input('ip_lookup_source_v6', 'local') === 'online' ? 'online' : 'local';
         $providers = $this->normalizeProviderKeys($request->input('ip_lookup_providers', '[]'));
 
+        $mapV4 = trim((string) $request->input('ip_db_map_v4', ''));
+        $mapV6 = trim((string) $request->input('ip_db_map_v6', ''));
+        foreach ([$mapV4, $mapV6] as $map) {
+            $error = IpDbSchema::validate($map);
+            if ($error !== null) {
+                return response(['message' => '字段映射错误：' . $error], 422);
+            }
+        }
+
         $config = config('v2board') ?? [];
         $config['ip_lookup_url'] = $url;
         $config['ip_db_v4_path'] = $v4Path;
         $config['ip_db_v6_path'] = $v6Path;
+        $config['ip_db_map_v4'] = $mapV4;
+        $config['ip_db_map_v6'] = $mapV6;
         $config['ip_lookup_source_v4'] = $sourceV4;
         $config['ip_lookup_source_v6'] = $sourceV6;
         $config['ip_lookup_providers'] = $providers;
@@ -211,6 +225,8 @@ class UserPortraitController extends Controller
             'v2board.ip_lookup_url' => $url,
             'v2board.ip_db_v4_path' => $v4Path,
             'v2board.ip_db_v6_path' => $v6Path,
+            'v2board.ip_db_map_v4' => $mapV4,
+            'v2board.ip_db_map_v6' => $mapV6,
             'v2board.ip_lookup_source_v4' => $sourceV4,
             'v2board.ip_lookup_source_v6' => $sourceV6,
             'v2board.ip_lookup_providers' => $providers,
@@ -255,10 +271,20 @@ class UserPortraitController extends Controller
         $sourceV4 = $request->input('ip_lookup_source_v4', 'local') === 'online' ? 'online' : 'local';
         $sourceV6 = $request->input('ip_lookup_source_v6', 'local') === 'online' ? 'online' : 'local';
         $providers = $this->normalizeProviderKeys($request->input('ip_lookup_providers', '[]'));
+        $mapV4 = trim((string) $request->input('ip_db_map_v4', ''));
+        $mapV6 = trim((string) $request->input('ip_db_map_v6', ''));
+        foreach ([$mapV4, $mapV6] as $map) {
+            $error = IpDbSchema::validate($map);
+            if ($error !== null) {
+                return response(['message' => '字段映射错误：' . $error], 422);
+            }
+        }
 
         config([
             'v2board.ip_db_v4_path' => $v4Path,
             'v2board.ip_db_v6_path' => $v6Path,
+            'v2board.ip_db_map_v4' => $mapV4,
+            'v2board.ip_db_map_v6' => $mapV6,
             'v2board.ip_lookup_source_v4' => $sourceV4,
             'v2board.ip_lookup_source_v6' => $sourceV6,
             'v2board.ip_lookup_providers' => $providers,
