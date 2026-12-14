@@ -169,9 +169,14 @@ class UserController extends Controller
             if (!$plan) {
                 abort(500, '订阅计划不存在');
             }
-            $params['group_id'] = $plan->group_id;
-        } else {
+            if (!$request->exists('group_id')) {
+                $params['group_id'] = $plan->group_id;
+            }
+        } elseif (!$request->exists('group_id')) {
             $params['group_id'] = null;
+        }
+        if ($request->exists('group_id')) {
+            $params['group_id'] = $params['group_id'] ?? null;
         }
         if ($request->input('invite_user_email')) {
             $inviteUser = User::where('email', $request->input('invite_user_email'))->first();

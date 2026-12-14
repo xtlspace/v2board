@@ -160,6 +160,9 @@ export default function User() {
     record.banned = Number(record.banned)
     record.is_admin = Number(record.is_admin)
     record.is_staff = Number(record.is_staff)
+    if (record.group_id !== undefined && record.group_id !== null) {
+      record.group_id = Number(record.group_id)
+    }
     record.expired_at = record.expired_at ? dayjs(record.expired_at * 1000).unix() : null
     setSaving(true)
     api.post('/user/update', record).then((res) => {
@@ -641,7 +644,7 @@ export default function User() {
                 value={editRecord.plan_id || undefined}
                 onChange={(value) => {
                   const plan = plans.find((p) => p.id === value)
-                  setEditRecord({ ...editRecord, plan_id: value || null, group_id: plan ? plan.group_id : editRecord.group_id })
+                  setEditRecord({ ...editRecord, plan_id: value || null, group_id: plan ? plan.group_id : null })
                 }}
                 options={plans.map((p) => ({ value: p.id, label: p.name }))}
               />
@@ -650,9 +653,12 @@ export default function User() {
               <label>权限组</label>
               <Select
                 style={{ width: '100%' }}
-                value={editRecord.group_id || undefined}
-                onChange={(value) => setEditRecord({ ...editRecord, group_id: value })}
-                options={groups.map((g) => ({ value: g.id, label: g.name }))}
+                value={Number(editRecord.group_id) || 0}
+                onChange={(value) => setEditRecord({ ...editRecord, group_id: value ? value : null })}
+                options={[
+                  ...groups.map((g) => ({ value: g.id, label: g.name })),
+                  { value: 0, label: 'NULL' }
+                ]}
               />
             </div>
             <div className="row">
