@@ -819,3 +819,27 @@ SET @add_new_dialer_index_sql = IF(
 PREPARE add_new_dialer_index_stmt FROM @add_new_dialer_index_sql;
 EXECUTE add_new_dialer_index_stmt;
 DEALLOCATE PREPARE add_new_dialer_index_stmt;
+
+-- 定制节点：按用户授权
+SET @has_v2node_access_type = (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'v2_server_v2node'
+    AND column_name = 'access_type'
+);
+SET @add_v2node_access_type_sql = IF(
+  @has_v2node_access_type = 0,
+  'ALTER TABLE `v2_server_v2node` ADD COLUMN `access_type` tinyint(1) NOT NULL DEFAULT 0 COMMENT ''0=按用户组，1=指定用户'' AFTER `show`',
+  'SELECT 1'
+);
+PREPARE add_v2node_access_type_stmt FROM @add_v2node_access_type_sql;
+EXECUTE add_v2node_access_type_stmt;
+DEALLOCATE PREPARE add_v2node_access_type_stmt;
+
+CREATE TABLE IF NOT EXISTS `v2_server_v2node_user` (
+  `node_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `created_at` int(11) NOT NULL,
+  PRIMARY KEY (`node_id`,`user_id`),
+  KEY `idx_user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定制节点授权用户';

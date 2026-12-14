@@ -56,6 +56,7 @@ class NodeLocationService
     private function build(): array
     {
         $nodes = ServerV2node::where('show', 1)
+            ->where('access_type', 0)
             ->orderBy('sort', 'ASC')
             ->get(['id', 'name']);
         if ($nodes->isEmpty()) {

@@ -37,7 +37,7 @@ export default function ServerManage() {
 
   const load = () => {
     setLoading(true)
-    api.get('/server/manage/getNodes').then((res) => {
+    api.get('/server/manage/getNodes', { access_type: 0 }).then((res) => {
       setLoading(false)
       if (res.code === 200) setRows(res.data || [])
     })

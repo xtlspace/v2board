@@ -266,6 +266,7 @@ CREATE TABLE `v2_server_v2node` (
                                     `rate` varchar(11) NOT NULL,
                                     `speed_limit` int(11) NOT NULL DEFAULT '0' COMMENT '�ڵ�����(Mbps)',
                                     `show` tinyint(1) NOT NULL DEFAULT '0',
+                                    `access_type` tinyint(1) NOT NULL DEFAULT '0' COMMENT '0=按用户组，1=指定用户',
                                     `sort` int(11) DEFAULT NULL,
                                     `protocol` varchar(24) NOT NULL COMMENT '协议类型',
                                     `tls` tinyint(1) NOT NULL COMMENT 'tls类型',
@@ -291,6 +292,15 @@ CREATE TABLE `v2_server_v2node` (
                                     `updated_at` int(11) NOT NULL,
                                     PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DROP TABLE IF EXISTS `v2_server_v2node_user`;
+CREATE TABLE `v2_server_v2node_user` (
+  `node_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  `created_at` int(11) NOT NULL,
+  PRIMARY KEY (`node_id`,`user_id`),
+  KEY `idx_user_id` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定制节点授权用户';
 
 DROP TABLE IF EXISTS `v2_stat`;
 CREATE TABLE `v2_stat` (

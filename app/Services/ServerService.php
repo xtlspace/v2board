@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Utils\CacheKey;
 use App\Utils\Helper;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class ServerService
 {
@@ -17,11 +18,19 @@ class ServerService
         $servers = [];
         $model = ServerV2node::orderBy('sort', 'ASC');
         $v2node = $model->get()->keyBy('id');
+        $customNodeIds = DB::table('v2_server_v2node_user')
+            ->where('user_id', (int) $user->id)
+            ->pluck('node_id')
+            ->flip();
         foreach ($v2node as $key => $v) {
             if (!$v['show']) continue;
             $v2node[$key]['type'] = 'v2node';
             $v2node[$key]['last_check_at'] = Cache::get(CacheKey::get('SERVER_V2NODE_LAST_CHECK_AT', $v['id']));
-            if (!in_array($user->group_id, $v['group_id'])) continue;
+            if ((int) ($v['access_type'] ?? 0) === 1) {
+                if (!isset($customNodeIds[$v['id']])) continue;
+            } elseif (!in_array($user->group_id, $v['group_id'] ?: [])) {
+                continue;
+            }
             if (isset($v2node[$v['parent_id']])) {
                 $v2node[$key]['last_check_at'] = Cache::get(CacheKey::get('SERVER_V2NODE_LAST_CHECK_AT', $v['parent_id']));
                 $v2node[$key]['created_at'] = $v2node[$v['parent_id']]['created_at'];
@@ -47,8 +56,20 @@ class ServerService
     public function getAvailableServers(User $user)
     {
         $servers = $this->getAvailableV2node($user);
-        $tmp = array_column($servers, 'sort');
-        array_multisort($tmp, SORT_ASC, $servers);
+        $custom = [];
+        $normal = [];
+        foreach ($servers as $server) {
+            if ((int) ($server['access_type'] ?? 0) === 1) {
+                $custom[] = $server;
+            } else {
+                $normal[] = $server;
+            }
+        }
+        usort($custom, function ($a, $b) {
+            return (int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0);
+        });
+        // 定制节点不参与排序，固定显示在节点列表最上方。
+        $servers = array_merge($custom, $normal);
         return array_map(function ($server) {
             if (strpos($server['port'], '-')) {
                 $server['mport'] = (string)$server['port'];
@@ -63,7 +84,30 @@ class ServerService
 
     public function getAvailableUsers($groupId)
     {
-        return User::whereIn('group_id', $groupId)
+        return $this->availableUsersQuery()
+            ->whereIn('group_id', $groupId)
+            ->get();
+    }
+
+    public function getAvailableUsersForNode($node)
+    {
+        if ((int) ($node->access_type ?? 0) === 1) {
+            $userIds = DB::table('v2_server_v2node_user')
+                ->where('node_id', (int) $node->id)
+                ->pluck('user_id');
+            if ($userIds->isEmpty()) {
+                return collect();
+            }
+            return $this->availableUsersQuery()
+                ->whereIn('id', $userIds)
+                ->get();
+        }
+        return $this->getAvailableUsers($node->group_id);
+    }
+
+    private function availableUsersQuery()
+    {
+        return User::query()
             ->whereRaw('u + d < transfer_enable')
             ->where(function ($query) {
                 $query->where('expired_at', '>=', time())
@@ -75,8 +119,7 @@ class ServerService
                 'uuid',
                 'speed_limit',
                 'device_limit'
-            ])
-            ->get();
+            ]);
     }
 
     public function log(int $userId, int $serverId, int $u, int $d, float $rate, string $method)

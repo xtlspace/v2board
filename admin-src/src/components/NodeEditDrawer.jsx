@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Button, Input, Select, Switch, Space, message, Drawer } from 'antd'
 import { api } from '../api/client'
 
@@ -80,6 +80,8 @@ const defaultEncryptionSettings = () => ({
 const emptyNode = () => ({
   name: '',
   group_id: [],
+  access_type: 0,
+  user_ids: [],
   route_id: [],
   tags: [],
   parent_id: null,
@@ -128,12 +130,34 @@ export function protocolName(protocol) {
   return (protocolMeta[protocol] || { name: protocol }).name
 }
 
+function mergeUserOptions(...lists) {
+  const map = new Map()
+  lists.flat().forEach((item) => {
+    if (item && item.value !== undefined && item.value !== null) {
+      map.set(String(item.value), item)
+    }
+  })
+  return Array.from(map.values())
+}
+
 function buildRecord(row) {
   const data = row || {}
   // 后端 group_id / route_id 是字符串数组，统一转成字符串避免与下拉选项类型不匹配。
   const groupIds = Array.isArray(data.group_id) ? data.group_id : data.group_id ? [data.group_id] : []
   const routeIds = Array.isArray(data.route_id) ? data.route_id : data.route_id ? [data.route_id] : []
-  const result = { ...emptyNode(), ...data, group_id: groupIds.map(String), route_id: routeIds.map(String) }
+  const userIds = Array.isArray(data.user_ids)
+    ? data.user_ids
+    : Array.isArray(data.users)
+      ? data.users.map((user) => user.id)
+      : []
+  const result = {
+    ...emptyNode(),
+    ...data,
+    access_type: Number(data.access_type) === 1 ? 1 : 0,
+    user_ids: userIds.map(Number),
+    group_id: groupIds.map(String),
+    route_id: routeIds.map(String)
+  }
   // Shadowsocks 必须指定加密算法，旧数据没有时使用后端默认值。
   if (result.protocol === 'shadowsocks' && !result.cipher) result.cipher = 'aes-128-gcm'
   return result
@@ -164,6 +188,8 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
   const [paddingText, setPaddingText] = useState(() => buildPaddingText(node))
   const [saving, setSaving] = useState(false)
   const [child, setChild] = useState({ open: false, type: '', title: '' })
+  const [userOptions, setUserOptions] = useState([])
+  const searchTimer = useRef(null)
 
   useEffect(() => {
     if (!open) return
@@ -173,7 +199,17 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
     setNetworkText(buildNetworkText(node))
     setPaddingText(buildPaddingText(node))
     setChild({ open: false, type: '', title: '' })
+    const users = Array.isArray(node && node.users) ? node.users : []
+    setUserOptions(
+      users.map((user) => ({ value: Number(user.id), label: `${user.email} (#${user.id})` }))
+    )
   }, [open, node])
+
+  useEffect(() => {
+    return () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current)
+    }
+  }, [])
 
   const parseJson = (text, label) => {
     if (!text || !text.trim()) return null
@@ -185,9 +221,42 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
     }
   }
 
+  const isCustom = Number(record.access_type) === 1
+
+  const searchUsers = (keyword) => {
+    if (searchTimer.current) clearTimeout(searchTimer.current)
+    const value = (keyword || '').trim()
+    if (!value) return
+    searchTimer.current = setTimeout(() => {
+      api
+        .get('/user/fetch', {
+          current: 1,
+          pageSize: 20,
+          filter: [{ key: 'email', condition: '模糊', value }]
+        })
+        .then((res) => {
+          if (res.code !== 200) return
+          const options = (res.data || []).map((user) => ({
+            value: Number(user.id),
+            label: `${user.email} (#${user.id})`
+          }))
+          setUserOptions((prev) => mergeUserOptions(prev, options))
+        })
+    }, 300)
+  }
+
   const save = () => {
-    if (!record.name || !record.group_id.length || !record.host || !record.port || !record.server_port || !record.protocol) {
-      message.warning('请填写节点名称、权限组、连接地址、连接端口、服务端口和节点协议')
+    if (!record.name || !record.host || !record.port || !record.server_port || !record.protocol) {
+      message.warning('请填写节点名称、连接地址、连接端口、服务端口和节点协议')
+      return
+    }
+    if (isCustom) {
+      if (!record.user_ids || !record.user_ids.length) {
+        message.warning('请选择授权用户')
+        return
+      }
+    } else if (!record.group_id.length) {
+      message.warning('请选择权限组')
       return
     }
     let params
@@ -195,12 +264,14 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
       params = {
         ...record,
         listen_ip: record.listen_ip || '0.0.0.0',
-        sort: Number(record.sort || 0),
+        access_type: isCustom ? 1 : 0,
+        user_ids: isCustom ? (record.user_ids || []).map(Number) : [],
+        sort: isCustom ? 0 : Number(record.sort || 0),
         rate: Number(record.rate || 1),
-        group_id: record.group_id,
+        group_id: isCustom ? [] : record.group_id,
         route_id: record.route_id && record.route_id.length ? record.route_id : null,
         tags: record.tags && record.tags.length ? record.tags : null,
-        parent_id: record.parent_id || null,
+        parent_id: isCustom ? null : (record.parent_id || null),
         tls_settings: tlsSettings,
         network_settings: parseJson(networkText, '传输协议配置'),
         encryption_settings:
@@ -211,6 +282,7 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
       return
     }
     delete params.install_command
+    delete params.users
     setSaving(true)
     api.post('/server/v2node/save', params).then((res) => {
       setSaving(false)
@@ -527,7 +599,7 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
   return (
     <>
       <Drawer
-        title={record.id ? '编辑节点' : '新建节点'}
+        title={isCustom ? (record.id ? '编辑定制节点' : '新建定制节点') : (record.id ? '编辑节点' : '新建节点')}
         open={open}
         onClose={onClose}
         width={500}
@@ -576,21 +648,56 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
         </div>
 
         <div className="form-group">
-          <label>
-            权限组{' '}
-            <a href="javascript:void(0);" onClick={(e) => e.preventDefault()}>
-              添加权限组
-            </a>
-          </label>
+          <label>节点类型</label>
           <Select
-            mode="multiple"
-            value={record.group_id}
-            placeholder="请选择权限组"
+            value={Number(record.access_type) === 1 ? 1 : 0}
             style={{ width: '100%' }}
-            onChange={(value) => setField('group_id', value)}
-            options={groups.map((group) => ({ value: String(group.id), label: group.name }))}
+            onChange={(value) => setField('access_type', value)}
+            options={[
+              { value: 0, label: '公共节点（按权限组开放）' },
+              { value: 1, label: '定制节点（按用户授权）' }
+            ]}
           />
         </div>
+
+        {!isCustom && (
+          <div className="form-group">
+            <label>
+              权限组{' '}
+              <a href="javascript:void(0);" onClick={(e) => e.preventDefault()}>
+                添加权限组
+              </a>
+            </label>
+            <Select
+              mode="multiple"
+              value={record.group_id}
+              placeholder="请选择权限组"
+              style={{ width: '100%' }}
+              onChange={(value) => setField('group_id', value)}
+              options={groups.map((group) => ({ value: String(group.id), label: group.name }))}
+            />
+          </div>
+        )}
+
+        {isCustom && (
+          <div className="form-group">
+            <label>授权用户</label>
+            <Select
+              mode="multiple"
+              showSearch
+              filterOption={false}
+              value={record.user_ids}
+              placeholder="输入邮箱搜索用户"
+              style={{ width: '100%' }}
+              onSearch={searchUsers}
+              onChange={(value) => setField('user_ids', value)}
+              options={userOptions}
+            />
+            <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>
+              仅这些用户可以在订阅和 v2node 中使用该节点
+            </div>
+          </div>
+        )}
 
         <div className="row">
           <div className="form-group col-md-6 col-xs-12">
@@ -896,20 +1003,22 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
           </div>
         )}
 
-        <div className="form-group">
-          <label>
-            父节点{' '}
-            <a target="_blank" rel="noreferrer" href="https://docs.v2board.com/use/node.html#父节点与子节点关系">
-              更多解答
-            </a>
-          </label>
-          <Select
-            value={record.parent_id || ''}
-            style={{ width: '100%' }}
-            onChange={(value) => setField('parent_id', value || null)}
-            options={[{ value: '', label: '无' }, ...nodeOptions]}
-          />
-        </div>
+        {!isCustom && (
+          <div className="form-group">
+            <label>
+              父节点{' '}
+              <a target="_blank" rel="noreferrer" href="https://docs.v2board.com/use/node.html#父节点与子节点关系">
+                更多解答
+              </a>
+            </label>
+            <Select
+              value={record.parent_id || ''}
+              style={{ width: '100%' }}
+              onChange={(value) => setField('parent_id', value || null)}
+              options={[{ value: '', label: '无' }, ...nodeOptions]}
+            />
+          </div>
+        )}
 
         <div className="form-group">
           <label>路由组</label>
@@ -923,16 +1032,6 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
               value: String(route.id),
               label: route.remarks || `路由组 #${route.id}`
             }))}
-          />
-        </div>
-
-        <div className="form-group">
-          <label>一键安装指令</label>
-          <TextArea
-            value={record.install_command}
-            rows={4}
-            readOnly
-            style={{ backgroundColor: '#f5f5f5a0', cursor: 'text' }}
           />
         </div>
       </Drawer>

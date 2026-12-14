@@ -16,7 +16,10 @@ class V2nodeController extends Controller
     public function save(Request $request)
     {
         $params = $request->validate([
-            'group_id' => 'required',
+            'group_id' => 'nullable',
+            'access_type' => 'nullable|in:0,1',
+            'user_ids' => 'nullable|array',
+            'user_ids.*' => 'integer',
             'route_id' => 'nullable|array',
             'name' => 'required',
             'parent_id' => 'nullable|integer',
@@ -51,6 +54,25 @@ class V2nodeController extends Controller
             'realm_ip' => 'nullable|in:0,1',
             'sort' => 'nullable'
         ]);
+        $accessType = (int) ($params['access_type'] ?? 0) === 1 ? 1 : 0;
+        $userIds = array_values(array_unique(array_map('intval', $params['user_ids'] ?? [])));
+        unset($params['user_ids']);
+        $params['access_type'] = $accessType;
+        if ($accessType === 1) {
+            $params['group_id'] = [];
+            $params['parent_id'] = null;
+            $params['sort'] = 0;
+        } elseif (empty($params['group_id'])) {
+            abort(500, '请选择权限组');
+        } else {
+            $userIds = [];
+        }
+        if ($accessType === 1 && !empty($userIds)) {
+            $exists = DB::table('v2_user')->whereIn('id', $userIds)->count();
+            if ($exists !== count($userIds)) {
+                abort(500, '授权用户不存在');
+            }
+        }
         if (empty($params['listen_ip'])) {
             $params['listen_ip'] = '0.0.0.0';
         }
@@ -189,7 +211,10 @@ class V2nodeController extends Controller
             }
             $oldRealmIp = (int) $server->realm_ip;
             try {
-                $server->update($params);
+                DB::transaction(function () use ($server, $params, $accessType, $userIds) {
+                    $server->update($params);
+                    $this->syncNodeUsers((int) $server->id, $accessType, $userIds);
+                });
             } catch (\Exception $e) {
                 abort(500, '保存失败');
             }
@@ -205,7 +230,15 @@ class V2nodeController extends Controller
             ]);
         }
 
-        $server = ServerV2node::create($params);
+        try {
+            $server = DB::transaction(function () use ($params, $accessType, $userIds) {
+                $server = ServerV2node::create($params);
+                $this->syncNodeUsers((int) $server->id, $accessType, $userIds);
+                return $server;
+            });
+        } catch (\Exception $e) {
+            abort(500, '创建失败');
+        }
         if (!$server) {
             abort(500, '创建失败');
         }
@@ -226,6 +259,7 @@ class V2nodeController extends Controller
                 ->where('in_node_id', $server->id)
                 ->orWhere('out_node_id', $server->id)
                 ->delete();
+            DB::table('v2_server_v2node_user')->where('node_id', $server->id)->delete();
             try {
                 (new NodeIpRegistry())->forget((int) $server->id);
             } catch (\Throwable $e) {
@@ -261,6 +295,24 @@ class V2nodeController extends Controller
         return response([
             'data' => true
         ]);
+    }
+
+    private function syncNodeUsers(int $nodeId, int $accessType, array $userIds): void
+    {
+        DB::table('v2_server_v2node_user')->where('node_id', $nodeId)->delete();
+        if ($accessType !== 1 || empty($userIds)) {
+            return;
+        }
+        $now = time();
+        $rows = [];
+        foreach ($userIds as $userId) {
+            $rows[] = [
+                'node_id' => $nodeId,
+                'user_id' => $userId,
+                'created_at' => $now,
+            ];
+        }
+        DB::table('v2_server_v2node_user')->insert($rows);
     }
 
     private function cleanupDialerProxyRules(int $nodeId, Request $request, array $params): void

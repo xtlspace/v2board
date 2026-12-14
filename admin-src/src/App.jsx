@@ -13,6 +13,7 @@ import ConfigSystem from './pages/ConfigSystem'
 import ConfigPayment from './pages/ConfigPayment'
 import ConfigTheme from './pages/ConfigTheme'
 import ServerManage from './pages/ServerManage'
+import ServerCustom from './pages/ServerCustom'
 import ServerGroup from './pages/ServerGroup'
 import ServerRoute from './pages/ServerRoute'
 import Plan from './pages/Plan'
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="/config/payment" element={<ConfigPayment />} />
             <Route path="/config/theme" element={<ConfigTheme />} />
             <Route path="/server/manage" element={<ServerManage />} />
+            <Route path="/server/custom" element={<ServerCustom />} />
             <Route path="/server/group" element={<ServerGroup />} />
             <Route path="/server/route" element={<ServerRoute />} />
             <Route path="/plan" element={<Plan />} />

@@ -369,6 +369,7 @@ class UserController extends Controller
                     TicketMessage::where('ticket_id', $ticket->id)->delete();
                 }
                 Ticket::where('user_id', $user->id)->delete();
+                DB::table('v2_server_v2node_user')->where('user_id', $user->id)->delete();
                 User::where('invite_user_id', $user->id)->update(['invite_user_id' => null]);
             });
             $builder->delete();
@@ -402,6 +403,7 @@ class UserController extends Controller
                 TicketMessage::where('ticket_id', $ticket->id)->delete();
             }
             Ticket::where('user_id', $request->input('id'))->delete();
+            DB::table('v2_server_v2node_user')->where('user_id', $request->input('id'))->delete();
     
             $user->delete();
             DB::commit();

@@ -12,6 +12,7 @@ class ServerV2node extends Model
     protected $casts = [
         'created_at' => 'timestamp',
         'updated_at' => 'timestamp',
+        'access_type' => 'integer',
         'group_id' => 'array',
         'route_id' => 'array',
         'tags' => 'array',
