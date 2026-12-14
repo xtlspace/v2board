@@ -3,10 +3,11 @@ import { t } from '../lib/i18n.js';
 import { api, fetchCommConfig } from '../lib/api.js?v=1.7.5.2685.2237';
 import {
     alert, button, card, confirmDialog, emptyBlock, errorBlock, field, input, loadingBlock,
-    modal, pagination, select, table, toast
+    modal, pagination, table, toast
 } from '../lib/ui.js';
 
 import { transferModal } from '../lib/transfer.js';
+import { withdrawModal } from '../lib/withdraw.js?v=1.7.5.2685.2289';
 
 function inviteLink(code) {
     const base = window.location.href.split('#')[0];
@@ -51,50 +52,6 @@ function generateModal(onDone) {
                 control: codeInput,
                 hint: t('请输入4位以上的字母或数字，留空将随机生成')
             })
-        ),
-        footer: [
-            h('button', { class: 'btn', type: 'button', onClick: () => controller.close() }, t('取消')),
-            submit
-        ]
-    });
-}
-
-function withdrawModal(config, onDone) {
-    const methods = (config && config.withdraw_methods) || [];
-    const methodSelect = select(methods.map(method => ({ value: method, label: method })), methods[0] || '', null);
-    const accountInput = input({ placeholder: t('请输入提现账号') });
-    const submit = button(t('确认'), {
-        type: 'primary',
-        onClick: async () => {
-            if (!methodSelect.value) {
-                toast(t('请选择提现方式'), 'error');
-                return;
-            }
-            if (!accountInput.value.trim()) {
-                toast(t('请输入提现账号'), 'error');
-                accountInput.focus();
-                return;
-            }
-            submit.disabled = true;
-            try {
-                await api.post('/user/ticket/withdraw', {
-                    withdraw_method: methodSelect.value,
-                    withdraw_account: accountInput.value.trim()
-                });
-                toast(t('已提交提现申请'));
-                controller.close();
-                onDone();
-            } catch (error) {
-                toast(error.message || t('请求失败'), 'error');
-                submit.disabled = false;
-            }
-        }
-    });
-    const controller = modal({
-        title: t('佣金提现'),
-        body: h('div', {},
-            field({ label: t('提现方式'), control: methodSelect, required: true }),
-            field({ label: t('提现账号'), control: accountInput, required: true })
         ),
         footer: [
             h('button', { class: 'btn', type: 'button', onClick: () => controller.close() }, t('取消')),

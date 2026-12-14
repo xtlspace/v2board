@@ -74,7 +74,7 @@ window.settings.i18n['en-US'] = {
   '变更订阅会导致当前订阅被新订阅覆盖，请注意。': 'Attention please, change subscription will overwrite your current subscription.',
   '我的钱包': 'My Wallet',
   '账户余额(仅消费)': 'Account Balance (For billing only)',
-  '推广佣金(可提现)': 'Invitation Commission (Can be used to withdraw)',
+  '推广佣金': 'Invitation Commission',
   '划转': 'Transfer',
   '充值': 'Top Up',
   '请输入礼品卡': 'Please enter the Gift Card code',

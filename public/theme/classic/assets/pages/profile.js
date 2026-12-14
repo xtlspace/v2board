@@ -5,6 +5,7 @@ import {
 } from '../lib/api.js?v=1.7.5.2685.2237';
 import { navigate } from '../lib/router.js';
 import { transferModal } from '../lib/transfer.js';
+import { withdrawModal } from '../lib/withdraw.js?v=1.7.5.2685.2289';
 import {
     button, card, confirmDialog, emptyBlock, errorBlock, field, input,
     loadingBlock, modal, tag, toast, switchRow
@@ -65,7 +66,7 @@ function rechargeModal(balance) {
     });
 }
 
-function welcomeBalance(user) {
+function welcomeBalance(user, comm) {
     let autoRenewal = Number(user && user.auto_renewal) === 1;
     const autoRenewalLabel = () => autoRenewal ? t('自动续费(开)') : t('自动续费(关)');
     const autoRenewalBtn = button(autoRenewalLabel(), {
@@ -97,7 +98,7 @@ function welcomeBalance(user) {
                     h('div', { class: 'sc-value' }, money(user ? user.balance : 0))
                 ),
                 h('div', { class: 'stat-card' },
-                    h('div', { class: 'sc-label' }, t('推广佣金(可提现)')),
+                    h('div', { class: 'sc-label' }, t('推广佣金')),
                     h('div', { class: 'sc-value' }, money(user ? user.commission_balance : 0))
                 )
             ),
@@ -110,6 +111,10 @@ function welcomeBalance(user) {
                 button(t('划转佣金'), {
                     iconName: 'wallet',
                     onClick: () => transferModal(user ? Number(user.commission_balance) : 0, () => refreshAll())
+                }),
+                Number(comm && comm.withdraw_close) === 1 ? null : button(t('佣金提现'), {
+                    iconName: 'wallet',
+                    onClick: () => withdrawModal(comm, refreshAll)
                 }),
                 autoRenewalBtn
             )
@@ -448,7 +453,7 @@ export async function mount(el) {
             )
         ),
         h('div', { class: 'grid grid-2 profile-pair' },
-            welcomeBalance(user),
+            welcomeBalance(user, comm),
             giftcardCard(refreshAll)
         ),
         notificationCard(user),

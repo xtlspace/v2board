@@ -18,8 +18,8 @@ import * as dialer from './pages/dialer.js?v=1.7.5.2685.2253';
 import * as ticket from './pages/ticket.js?v=1.7.5.2685.2253';
 import * as knowledge from './pages/knowledge.js?v=1.7.5.2685.2253';
 import * as traffic from './pages/traffic.js?v=1.7.5.2685.2253';
-import * as invite from './pages/invite.js?v=1.7.5.2685.2269';
-import * as profile from './pages/profile.js?v=1.7.5.2685.2253';
+import * as invite from './pages/invite.js?v=1.7.5.2685.2289';
+import * as profile from './pages/profile.js?v=1.7.5.2685.2289';
 import * as home from './pages/home.js?v=1.7.5.2685.2288';
 import * as pay from './pages/pay.js?v=1.7.5.2685.2288';
 
