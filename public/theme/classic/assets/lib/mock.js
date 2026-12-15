@@ -65,7 +65,7 @@ const state = {
             id: 3,
             title: '节点线路维护通知',
             content: '<p>我们将在本周日凌晨 02:00 - 04:00 对香港节点进行维护，期间可能出现短暂断连，请提前做好准备。</p><p>感谢您的理解与支持。</p>',
-            tags: '维护,节点,弹窗',
+            tags: '维护,节点',
             img_url: NOTICE_IMG,
             created_at: now - 2 * 3600,
             updated_at: 1795678260

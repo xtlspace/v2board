@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Input, Modal, Select, message, Popconfirm, Switch } from 'antd'
+import { Button, Input, Modal, Select, message, Popconfirm, Switch, Tag } from 'antd'
 import { api } from '../api/client'
 import { DataTable, TableBlock } from '../components/ui'
 import { time } from '../utils'
@@ -63,6 +63,16 @@ export default function Notice() {
       render: (v, row) => <Switch size="small" checked={!!v} onChange={() => toggle(row.id)} />
     },
     { title: '标题', dataIndex: 'title', key: 'title' },
+    {
+      title: '标签',
+      dataIndex: 'tags',
+      key: 'tags',
+      render: (tags) => {
+        const list = Array.isArray(tags) ? tags.filter(Boolean) : []
+        if (!list.length) return <span className="text-muted">-</span>
+        return list.map((tag) => <Tag key={tag}>{tag}</Tag>)
+      }
+    },
     { title: '更新时间', dataIndex: 'updated_at', key: 'updated_at', render: (v) => time(v, 'YYYY/MM/DD HH:mm') },
     {
       title: '操作',
@@ -127,6 +137,11 @@ export default function Notice() {
             value={record.tags || []}
             placeholder="输入后回车添加标签"
             onChange={(value) => setRecord({ ...record, tags: value.length ? value : null })}
+            options={[
+              { value: '首页', label: '首页' },
+              { value: '购买', label: '购买' },
+              { value: '工单', label: '工单' }
+            ]}
           />
         </div>
         <div className="form-group">

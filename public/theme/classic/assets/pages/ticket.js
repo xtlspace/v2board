@@ -6,6 +6,7 @@ import {
     alert, button, card, confirmDialog, emptyBlock, errorBlock, field, input, levelTag,
     loadingBlock, modal, select, table, textarea, ticketStatus, toast
 } from '../lib/ui.js';
+import { showNoticeList, noticeTime } from '../lib/noticeBoard.js?v=1.7.5.2685.2294';
 
 function newTicketModal(onCreated) {
     const subject = input({ placeholder: t('请输入工单主题'), maxlength: '120' });
@@ -64,6 +65,15 @@ function newTicketModal(onCreated) {
 
 export async function mount(el) {
     el.replaceChildren(loadingBlock());
+    let notices = [];
+    try {
+        const noticeResponse = await api.get('/user/notice/ticket');
+        notices = noticeResponse && Array.isArray(noticeResponse.data)
+            ? noticeResponse.data.slice().sort((a, b) => noticeTime(b) - noticeTime(a))
+            : [];
+    } catch (error) {
+        notices = [];
+    }
 
     const render = async () => {
         let tickets = [];
@@ -150,6 +160,9 @@ export async function mount(el) {
     };
 
     await render();
+    window.setTimeout(() => {
+        if (el.isConnected) showNoticeList(notices, { excludeSpecial: false });
+    }, 300);
 }
 
 export async function mountDetail(el, ctx) {

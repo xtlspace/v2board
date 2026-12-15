@@ -49,6 +49,7 @@ class UserRoute
             $router->get ('/invite/details', 'V1\\User\\InviteController@details');
             // Notice
             $router->get ('/notice/fetch', 'V1\\User\\NoticeController@fetch');
+            $router->get ('/notice/ticket', 'V1\\User\\NoticeController@ticket');
             // Ticket
             $router->post('/ticket/reply', 'V1\\User\\TicketController@reply');
             $router->post('/ticket/close', 'V1\\User\\TicketController@close');

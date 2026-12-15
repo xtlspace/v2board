@@ -677,6 +677,9 @@ html[data-header="dark"] .icon-btn:hover { background: rgba(255, 255, 255, .1); 
     border-top: 1px solid var(--border);
 }
 .modal-foot .left { margin-right: auto; }
+.ticket-notice-modal { width: 440px; }
+.ticket-notice-modal .modal-body { padding: 28px 28px 12px; }
+.ticket-notice-modal .modal-foot { padding: 0 28px 24px; border-top: 0; }
 .confirm-text { font-size: 14px; line-height: 1.7; color: var(--text); }
 .confirm-text p { margin: 0 0 8px; }
 .confirm-text p:last-child { margin-bottom: 0; }
@@ -911,10 +914,68 @@ html[data-header="dark"] .icon-btn:hover { background: rgba(255, 255, 255, .1); 
     border-radius: 4px;
 }
 .client-icon img { width: 16px; height: 16px; object-fit: contain; }
-.notice-content { font-size: 14px; line-height: 1.8; color: var(--text); word-break: break-word; }
+.notice-content { font-size: 14px; line-height: 1.8; color: var(--text); word-break: break-word; overflow-wrap: anywhere; }
 .notice-content img, .article-body img { max-width: 100%; height: auto; }
 .notice-content p, .article-body p { margin: 0 0 10px; }
 .notice-content a, .article-body a { color: var(--primary); text-decoration: underline; }
+.notice-content strong { color: var(--heading); }
+.notice-content ol, .notice-content ul { margin: 8px 0 12px; padding-left: 22px; }
+.notice-content li { margin: 4px 0; }
+.notice-content code {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #f3f6f9;
+    color: var(--heading);
+}
+.notice-content pre {
+    margin: 10px 0 14px;
+    padding: 12px 14px;
+    max-width: 100%;
+    background: #f6f8fa;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+.notice-content pre code {
+    padding: 0;
+    background: none;
+    color: var(--text);
+    white-space: inherit;
+    overflow-wrap: inherit;
+    word-break: inherit;
+}
+.notice-content pre.notice-copy { position: relative; cursor: pointer; padding-right: 82px; }
+.notice-copy-hint {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--primary);
+    border: 1px solid var(--primary);
+    border-radius: 6px;
+    box-shadow: 0 2px 8px var(--primary-ring);
+    pointer-events: none;
+    transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+.notice-content pre.notice-copy:hover .notice-copy-hint {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px var(--primary-ring);
+}
 .notice-carousel {
     position: relative;
     border-radius: var(--radius);
@@ -1271,6 +1332,8 @@ html[data-header="dark"] .icon-btn:hover { background: rgba(255, 255, 255, .1); 
 .modal .input-group .btn { flex: 0 0 auto; }
 
 @media (max-width: 767px) {
+    .ticket-notice-modal .modal-body { padding: 24px 20px 10px; }
+    .ticket-notice-modal .modal-foot { padding: 0 20px 20px; }
     .notice-slide { height: 36px; }
     .notice-slide-inner { padding: 0 14px; padding-right: 62px; gap: 8px; }
     .notice-banner-title { font-size: 13px; max-width: none; }
