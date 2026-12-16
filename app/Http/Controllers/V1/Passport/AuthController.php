@@ -92,6 +92,7 @@ class AuthController extends Controller
         $user->token = Helper::guid();
         $user->reg_ip = $request->ip();
         $user->last_login_ip = $request->ip();
+        $hasValidInvite = false;
         if ($request->input('invite_code')) {
             $inviteCode = InviteCode::where('code', $request->input('invite_code'))
                 ->where('status', 0)
@@ -101,6 +102,7 @@ class AuthController extends Controller
                     abort(500, __('Invalid invitation code'));
                 }
             } else {
+                $hasValidInvite = true;
                 $user->invite_user_id = $inviteCode->user_id ? $inviteCode->user_id : null;
                 if (!(int)config('v2board.invite_never_expire', 0)) {
                     $inviteCode->status = 1;
@@ -110,16 +112,33 @@ class AuthController extends Controller
         }
 
         // try out
-        if ((int)config('v2board.try_out_plan_id', 0)) {
+        $tryOutPlanId = 0;
+        $tryOutHour = 0;
+        if ($hasValidInvite
+            && (int)config('v2board.invite_try_out_plan_id', 0)
+            && (float)config('v2board.invite_try_out_hour', 0) > 0) {
+            $invitePlan = Plan::find(config('v2board.invite_try_out_plan_id'));
+            if ($invitePlan) {
+                $tryOutPlanId = $invitePlan->id;
+                $tryOutPlan = $invitePlan;
+                $tryOutHour = config('v2board.invite_try_out_hour', 1);
+            }
+        }
+        if (!$tryOutPlanId && (int)config('v2board.try_out_plan_id', 0)) {
             $plan = Plan::find(config('v2board.try_out_plan_id'));
             if ($plan) {
-                $user->transfer_enable = $plan->transfer_enable * 1073741824;
-                $user->device_limit = $plan->device_limit;
-                $user->plan_id = $plan->id;
-                $user->group_id = $plan->group_id;
-                $user->expired_at = time() + (config('v2board.try_out_hour', 1) * 3600);
-                $user->speed_limit = $plan->speed_limit;
+                $tryOutPlanId = $plan->id;
+                $tryOutPlan = $plan;
+                $tryOutHour = config('v2board.try_out_hour', 1);
             }
+        }
+        if ($tryOutPlanId && isset($tryOutPlan)) {
+            $user->transfer_enable = $tryOutPlan->transfer_enable * 1073741824;
+            $user->device_limit = $tryOutPlan->device_limit;
+            $user->plan_id = $tryOutPlan->id;
+            $user->group_id = $tryOutPlan->group_id;
+            $user->expired_at = time() + ($tryOutHour * 3600);
+            $user->speed_limit = $tryOutPlan->speed_limit;
         }
 
         if (!$user->save()) {

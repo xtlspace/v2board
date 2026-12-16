@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CommissionLog;
 use App\Models\InviteCode;
 use App\Models\Order;
+use App\Models\Plan;
 use App\Models\User;
 use App\Utils\Helper;
 use Illuminate\Http\Request;
@@ -125,10 +126,19 @@ class InviteController extends Controller
             //可用佣金
             (int)$user->commission_balance
         ];
+        $inviteTryOutEnable = 0;
+        $inviteTryOutHour = (int)config('v2board.invite_try_out_hour', 1);
+        if ((int)config('v2board.invite_try_out_plan_id', 0)
+            && $inviteTryOutHour > 0
+            && Plan::find(config('v2board.invite_try_out_plan_id'))) {
+            $inviteTryOutEnable = 1;
+        }
         return response([
             'data' => [
                 'codes' => $codes,
-                'stat' => $stat
+                'stat' => $stat,
+                'invite_try_out_enable' => $inviteTryOutEnable,
+                'invite_try_out_hour' => $inviteTryOutHour
             ]
         ]);
     }

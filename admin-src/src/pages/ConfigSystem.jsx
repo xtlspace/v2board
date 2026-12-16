@@ -155,9 +155,24 @@ export default function ConfigSystem() {
                     options={[{ value: 0, label: '关闭' }, ...plans.map((p) => ({ value: p.id, label: p.name }))]}
                   />
                 </ConfigRow>
-                <ConfigRow title="试用时间(小时)" description="注册试用订阅的可用时长。">
-                  {input('site', 'try_out_hour', site, '请输入')}
+                {Number(site.try_out_plan_id) > 0 && (
+                  <ConfigRow title="注册试用时间(小时)" description="注册试用订阅的可用时长。">
+                    {input('site', 'try_out_hour', site, '请输入')}
+                  </ConfigRow>
+                )}
+                <ConfigRow title="邀请试用" description="使用有效邀请码注册时使用的试用订阅，未配置时回退到注册试用。">
+                  <Select
+                    style={{ width: '100%' }}
+                    value={Number(site.invite_try_out_plan_id) || 0}
+                    onChange={(value) => set('site', 'invite_try_out_plan_id', value)}
+                    options={[{ value: 0, label: '关闭' }, ...plans.map((p) => ({ value: p.id, label: p.name }))]}
+                  />
                 </ConfigRow>
+                {Number(site.invite_try_out_plan_id) > 0 && (
+                  <ConfigRow title="邀请试用时间(小时)" description="邀请试用订阅的可用时长。">
+                    {input('site', 'invite_try_out_hour', site, '请输入')}
+                  </ConfigRow>
+                )}
                 <ConfigRow title="货币单位" description="仅用于展示使用，更改后系统中所有的货币单位都将发生变更。">
                   {input('site', 'currency', site, '如 CNY')}
                 </ConfigRow>

@@ -39,6 +39,8 @@ class ConfigSave extends FormRequest
         'try_out_enable' => 'in:0,1',
         'try_out_plan_id' => 'integer',
         'try_out_hour' => 'numeric',
+        'invite_try_out_plan_id' => 'integer',
+        'invite_try_out_hour' => 'numeric',
         'tos_url' => 'nullable|url',
         'currency' => '',
         'currency_symbol' => '',

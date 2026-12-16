@@ -87,6 +87,11 @@ export async function mount(el) {
 
         const stat = (invite && invite.stat) || [0, 0, 0, 0, 0];
         const codes = (invite && invite.codes) || [];
+        const inviteTryOutHour = Number((invite && invite.invite_try_out_hour) || 0);
+        const inviteTryOutAlert = invite && Number(invite.invite_try_out_enable) === 1 && inviteTryOutHour > 0
+            ? h('div', { class: 'mt-8' },
+                alert('info', '', t('被邀请用户将获得 {hour} 小时试用时间', { hour: inviteTryOutHour })))
+            : null;
         const reload = () => {
             state.current = 1;
             render();
@@ -205,7 +210,8 @@ export async function mount(el) {
                 body: h('div', {},
                     h('div', { class: 'field-hint mb-12' }, t('佣金将会在确认后会到达你的佣金账户。')),
                     codeItems,
-                    h('div', { class: 'field-hint mt-12' }, t('将邀请链接分享给朋友，下单后即可获得佣金。'))
+                    h('div', { class: 'field-hint mt-12' }, t('将邀请链接分享给朋友，下单后即可获得佣金。')),
+                    inviteTryOutAlert
                 )
             })
         ];
