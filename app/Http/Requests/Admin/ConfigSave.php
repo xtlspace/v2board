@@ -36,7 +36,6 @@ class ConfigSave extends FormRequest
         'app_url' => 'nullable|url',
         'subscribe_url' => 'nullable',
         'subscribe_path' => 'nullable|regex:/^\\//',
-        'try_out_enable' => 'in:0,1',
         'try_out_plan_id' => 'integer',
         'try_out_hour' => 'numeric',
         'invite_try_out_plan_id' => 'integer',

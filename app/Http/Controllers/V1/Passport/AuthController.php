@@ -112,27 +112,19 @@ class AuthController extends Controller
         }
 
         // try out
-        $tryOutPlanId = 0;
+        $tryOutPlan = null;
         $tryOutHour = 0;
         if ($hasValidInvite
             && (int)config('v2board.invite_try_out_plan_id', 0)
             && (float)config('v2board.invite_try_out_hour', 0) > 0) {
-            $invitePlan = Plan::find(config('v2board.invite_try_out_plan_id'));
-            if ($invitePlan) {
-                $tryOutPlanId = $invitePlan->id;
-                $tryOutPlan = $invitePlan;
-                $tryOutHour = config('v2board.invite_try_out_hour', 1);
-            }
+            $tryOutPlan = Plan::find(config('v2board.invite_try_out_plan_id'));
+            $tryOutHour = config('v2board.invite_try_out_hour', 1);
         }
-        if (!$tryOutPlanId && (int)config('v2board.try_out_plan_id', 0)) {
-            $plan = Plan::find(config('v2board.try_out_plan_id'));
-            if ($plan) {
-                $tryOutPlanId = $plan->id;
-                $tryOutPlan = $plan;
-                $tryOutHour = config('v2board.try_out_hour', 1);
-            }
+        if (!$tryOutPlan && (int)config('v2board.try_out_plan_id', 0)) {
+            $tryOutPlan = Plan::find(config('v2board.try_out_plan_id'));
+            $tryOutHour = config('v2board.try_out_hour', 1);
         }
-        if ($tryOutPlanId && isset($tryOutPlan)) {
+        if ($tryOutPlan) {
             $user->transfer_enable = $tryOutPlan->transfer_enable * 1073741824;
             $user->device_limit = $tryOutPlan->device_limit;
             $user->plan_id = $tryOutPlan->id;
