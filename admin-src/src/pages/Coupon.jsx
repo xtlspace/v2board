@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Input, InputNumber, Modal, Select, Switch, message, Popconfirm } from 'antd'
+import { Button, Input, Modal, Select, Switch, message, Popconfirm } from 'antd'
 import dayjs from 'dayjs'
 import { api } from '../api/client'
 import { DataTable, TableBlock } from '../components/ui'

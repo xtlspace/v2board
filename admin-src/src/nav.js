@@ -1,4 +1,3 @@
-import React from 'react'
 import { settings, portraitUrl } from './settings'
 
 export const menu = [

@@ -1,4 +1,3 @@
-import React from 'react'
 import { Table, Button, Drawer, Space, Tag, Empty } from 'antd'
 import { CopyOutlined, ReloadOutlined } from '@ant-design/icons'
 import { copyText } from '../utils'

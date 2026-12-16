@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Dropdown, Menu, Spin, message } from 'antd'
+import { Dropdown, Menu, message } from 'antd'
 import { menu, titleFor } from '../nav'
 import { settings } from '../settings'
 import { api, clearToken } from '../api/client'

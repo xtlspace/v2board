@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Row, Col, Alert, Skeleton } from 'antd'
+import { Skeleton } from 'antd'
 import { api } from '../api/client'
 import EChart from '../components/EChart'
 
@@ -146,6 +146,13 @@ export default function Dashboard() {
                   </div>
                   <div className="display-4 text-black font-w300 mb-2">{stat.day_register_total || 0}</div>
                 </div>
+                <div className="pr-4 pr-sm-5 pl-0 pl-sm-3">
+                  <i className="fa fa-user-plus fa-2x text-gray-light float-right" />
+                  <div className="text-muted mb-1" style={{ width: 120 }}>
+                    邀请注册
+                  </div>
+                  <div className="display-4 text-black font-w300 mb-2">{stat.day_invite_register_total || 0}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -176,6 +183,10 @@ export default function Dashboard() {
                 <div className="px-4 px-sm-5 border-start">
                   <p className="fs-3 text-dark mb-0">{stat.month_register_total || '-'}</p>
                   <p className="text-muted mb-0">本月新增用户</p>
+                </div>
+                <div className="px-4 px-sm-5 border-start">
+                  <p className="fs-3 text-dark mb-0">{stat.month_invite_register_total || '-'}</p>
+                  <p className="text-muted mb-0">本月被邀用户</p>
                 </div>
               </div>
             </div>
