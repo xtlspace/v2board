@@ -282,6 +282,10 @@ class AuthController extends Controller
 
         $user = User::where('email', $email)->first();
         $cacheKeyEmail = strtolower(trim($email));
+        // 数据库排序规则会把 á/a 等视为相等，必须按字节确认是同一个邮箱
+        if ($user && strtolower($user->email) !== $cacheKeyEmail) {
+            abort(500, __('Incorrect email verification code'));
+        }
         $resetAttemptKey = 'reset-code:' . ($user ? 'user_' . $user->id : $cacheKeyEmail);
 
         // 与注册验证码一致：同一账号/邮箱 5 次失败后锁定 5 分钟。

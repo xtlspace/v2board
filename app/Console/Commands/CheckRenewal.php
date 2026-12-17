@@ -73,7 +73,11 @@ class CheckRenewal extends Command
                     if (!$plan->renew) {
                         throw new Exception('This subscription cannot be renewed');
                     }
-                    if($user->balance < $plan[$latestPeriod]) {
+                    $periodPrice = $plan->{$latestPeriod} ?? null;
+                    if ($periodPrice === null || !is_numeric($periodPrice) || $periodPrice < 0) {
+                        throw new Exception('该续费周期已下架，无法自动续费');
+                    }
+                    if ($user->balance < $periodPrice) {
                         throw new Exception('No enough balance');
                     }
 
@@ -84,12 +88,12 @@ class CheckRenewal extends Command
                     $order->plan_id = $plan->id;
                     $order->period = $latestPeriod;
                     $order->trade_no = Helper::generateOrderNo();
-                    $order->balance_amount = $plan[$latestPeriod];
+                    $order->balance_amount = $periodPrice;
                     $order->total_amount = 0;
                     $orderService->setVipDiscount($user);
                     $order->type = 2;
                     
-                    $user->balance = $user->balance - $plan[$latestPeriod];
+                    $user->balance = $user->balance - $periodPrice;
                     $user->expired_at = $this->getTime($latestPeriod, $user->expired_at);
                     if (!$user->save()) {
                         DB::rollback();

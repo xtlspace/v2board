@@ -148,9 +148,13 @@ class UniProxyController extends Controller
             ], 400);
         }
         $updateAt = time();
-        $cacheKeys = array_map(function ($uid) {
-            return 'ALIVE_IP_USER_' . $uid;
-        }, array_keys($data));
+        $cacheKeys = [];
+        foreach (array_keys($data) as $uid) {
+            if (!is_numeric($uid)) {
+                continue;
+            }
+            $cacheKeys[] = 'ALIVE_IP_USER_' . $uid;
+        }
 
         if (empty($cacheKeys)) {
             return response([

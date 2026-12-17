@@ -14,7 +14,7 @@ class CommSendEmailVerify extends FormRequest
     public function rules()
     {
         return [
-            'email'    => 'required|string|email:strict|max:64',
+            'email'    => 'required|string|email:strict|max:64|regex:/^[\x21-\x7E]+$/',
             'isforget' => 'nullable|in:0,1',
         ];
     }
@@ -23,7 +23,10 @@ class CommSendEmailVerify extends FormRequest
     {
         return [
             'email.required' => __('Email can not be empty'),
-            'email.email' => __('Email format is incorrect')
+            'email.string' => __('Email format is incorrect'),
+            'email.email' => __('Email format is incorrect'),
+            'email.max' => __('Email format is incorrect'),
+            'email.regex' => __('Email format is incorrect')
         ];
     }
 }
