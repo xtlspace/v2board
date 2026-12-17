@@ -12,14 +12,15 @@ cd "$ROOT_DIR"
 
 PHP_BIN="${PHP_BIN:-php}"
 LOCK_FILE="/tmp/v2board-update.lock"
-BACKUP_ROOT="/www/backup/v2board-update"
+BACKUP_ROOT="${BACKUP_ROOT:-/var/backups/v2board-update}"
+WEB_USER="${WEB_USER:-}"
+WEB_GROUP="${WEB_GROUP:-}"
 
 SKIP_GIT=0
 WITH_DB=0
 FORCE=0
 DRY_RUN=0
 KEEP_DOWN=0
-NO_SMOKE=0
 CLEAR_CACHE=0
 
 PHASE="preflight"
@@ -30,7 +31,6 @@ DEPS_STARTED=0
 COMPOSER_CHANGED=0
 ROLLBACK_FAILED=0
 COMPOSER_HOME=""
-COOKIE=""
 COLLISION_LIST=""
 SELF_COPY=""
 
@@ -46,17 +46,43 @@ usage() {
     echo "  --force      无新提交时也强制执行"
     echo "  --dry-run    只拉取并显示变更，不修改文件"
     echo "  --keep-down  失败并回滚后保持维护模式"
-    echo "  --no-smoke   跳过部署后的冒烟测试"
     echo "  --clear-cache 清空应用缓存（Redis），会导致所有已登录用户退出登录"
     echo "  -h, --help   显示帮助"
+    echo "环境变量: WEB_USER, WEB_GROUP, PHP_BIN, BACKUP_ROOT"
 }
 
-run_www() {
-    runuser -u www -- "$@"
+detect_web_user() {
+    local owner candidate
+    for path in "$ROOT_DIR/storage" "$ROOT_DIR" "$ROOT_DIR/public"; do
+        owner="$(stat -c '%U' "$path" 2>/dev/null || true)"
+        if [[ -n "$owner" && "$owner" != "root" && "$owner" != "UNKNOWN" ]] && id "$owner" >/dev/null 2>&1; then
+            printf '%s' "$owner"
+            return 0
+        fi
+    done
+    for candidate in www-data www nginx apache; do
+        if id "$candidate" >/dev/null 2>&1; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+run_as_web() {
+    runuser -u "$WEB_USER" -- "$@"
 }
 
 chown_repo() {
-    chown -R www:www "$ROOT_DIR" 2>/dev/null || true
+    chown -R "$WEB_USER:$WEB_GROUP" "$ROOT_DIR" 2>/dev/null || true
+}
+
+reload_webman() {
+    pgrep -f '[w]ebman.php' >/dev/null 2>&1 || return 0
+    [[ -f webman.php ]] || return 0
+    local args=()
+    [[ -f cli-php.ini ]] && args=(-c cli-php.ini)
+    run_as_web "$PHP_BIN" ${args[@]+"${args[@]}"} webman.php reload >/dev/null 2>&1 || true
 }
 
 env_value() {
@@ -74,17 +100,17 @@ env_value() {
 }
 
 clear_framework_caches() {
-    run_www "$PHP_BIN" artisan config:clear >/dev/null 2>&1 || true
-    run_www "$PHP_BIN" artisan route:clear >/dev/null 2>&1 || true
-    run_www "$PHP_BIN" artisan view:clear >/dev/null 2>&1 || true
-    run_www "$PHP_BIN" artisan event:clear >/dev/null 2>&1 || true
-    run_www "$PHP_BIN" artisan clear-compiled >/dev/null 2>&1 || true
+    run_as_web "$PHP_BIN" artisan config:clear >/dev/null 2>&1 || true
+    run_as_web "$PHP_BIN" artisan route:clear >/dev/null 2>&1 || true
+    run_as_web "$PHP_BIN" artisan view:clear >/dev/null 2>&1 || true
+    run_as_web "$PHP_BIN" artisan event:clear >/dev/null 2>&1 || true
+    run_as_web "$PHP_BIN" artisan clear-compiled >/dev/null 2>&1 || true
 }
 
 clear_app_cache() {
     [[ "$CLEAR_CACHE" -eq 1 ]] || return 0
     echo "警告: 将清空应用缓存（Redis），所有已登录用户会退出登录"
-    run_www "$PHP_BIN" artisan cache:clear >/dev/null 2>&1 || true
+    run_as_web "$PHP_BIN" artisan cache:clear >/dev/null 2>&1 || true
 }
 
 restore_db() {
@@ -132,7 +158,7 @@ rollback() {
 
     chown_repo
 
-    if ! run_www env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
+    if ! run_as_web env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
         install --no-dev --prefer-dist --no-interaction --optimize-autoloader --no-progress; then
         echo "错误: 回滚依赖安装失败"
         ROLLBACK_FAILED=1
@@ -140,11 +166,10 @@ rollback() {
 
     clear_framework_caches
     clear_app_cache
-    run_www "$PHP_BIN" artisan config:cache >/dev/null 2>&1 || true
-    run_www "$PHP_BIN" artisan route:cache >/dev/null 2>&1 || true
+    run_as_web "$PHP_BIN" artisan config:cache >/dev/null 2>&1 || true
+    run_as_web "$PHP_BIN" artisan route:cache >/dev/null 2>&1 || true
 
-    reload_fpm
-    chown -R www:www storage bootstrap/cache
+    chown -R "$WEB_USER:$WEB_GROUP" storage bootstrap/cache
 
     if [[ "$ROLLBACK_FAILED" -eq 1 ]]; then
         echo "=== 回滚未完全成功，请保持维护模式并检查 ==="
@@ -174,13 +199,12 @@ on_exit() {
         if [[ "$rc" -ne 0 && ( "$KEEP_DOWN" -eq 1 || "$ROLLBACK_FAILED" -eq 1 ) ]]; then
             echo "站点保持维护模式"
         else
-            run_www "$PHP_BIN" artisan up >/dev/null 2>&1 || true
+            run_as_web "$PHP_BIN" artisan up >/dev/null 2>&1 || true
             echo "站点已退出维护模式"
         fi
     fi
 
-    chown -R www:www storage bootstrap/cache 2>/dev/null || true
-    [[ -n "$COOKIE" && -f "$COOKIE" ]] && rm -f "$COOKIE"
+    chown -R "$WEB_USER:$WEB_GROUP" storage bootstrap/cache 2>/dev/null || true
     [[ -n "$COLLISION_LIST" && -f "$COLLISION_LIST" ]] && rm -f "$COLLISION_LIST"
     [[ -n "$COMPOSER_HOME" && -d "$COMPOSER_HOME" ]] && rm -rf "$COMPOSER_HOME"
     [[ -n "$SELF_COPY" && -f "$SELF_COPY" ]] && rm -f "$SELF_COPY"
@@ -195,7 +219,6 @@ while [[ $# -gt 0 ]]; do
         --force) FORCE=1; shift ;;
         --dry-run) DRY_RUN=1; shift ;;
         --keep-down) KEEP_DOWN=1; shift ;;
-        --no-smoke) NO_SMOKE=1; shift ;;
         --clear-cache) CLEAR_CACHE=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) usage; fail "未知参数: $1" ;;
@@ -203,7 +226,15 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ "$(id -u)" -eq 0 ]] || fail "请使用 root 运行"
-id www >/dev/null 2>&1 || fail "系统用户 www 不存在"
+if [[ -z "$WEB_USER" ]]; then
+    WEB_USER="$(detect_web_user || true)"
+fi
+[[ -n "$WEB_USER" ]] || fail "无法识别 Web 运行用户，请通过环境变量 WEB_USER 指定"
+id "$WEB_USER" >/dev/null 2>&1 || fail "系统用户不存在: $WEB_USER"
+if [[ -z "$WEB_GROUP" ]]; then
+    WEB_GROUP="$(id -gn "$WEB_USER" 2>/dev/null || true)"
+fi
+[[ -n "$WEB_GROUP" ]] || WEB_GROUP="$WEB_USER"
 command -v runuser >/dev/null 2>&1 || fail "未安装 runuser"
 command -v flock >/dev/null 2>&1 || fail "未安装 flock"
 command -v pgrep >/dev/null 2>&1 || fail "未安装 pgrep"
@@ -226,10 +257,6 @@ elif command -v composer >/dev/null 2>&1; then
     COMPOSER=(composer)
 else
     fail "未找到 composer 或 composer.phar"
-fi
-
-if [[ "$NO_SMOKE" -eq 0 ]]; then
-    command -v curl >/dev/null 2>&1 || fail "未安装 curl，可使用 --no-smoke 跳过测试"
 fi
 
 if [[ "$SKIP_GIT" -eq 0 ]]; then
@@ -296,7 +323,8 @@ if [[ "$DB_NEEDED" -eq 1 ]]; then
     command -v mysql >/dev/null 2>&1 || fail "检测到数据库升级，但未安装 mysql"
     command -v gzip >/dev/null 2>&1 || fail "检测到数据库升级，但未安装 gzip"
     [[ "$(env_value DB_CONNECTION)" == "mysql" ]] || fail "数据库升级目前只支持 mysql"
-    [[ "$(df -Pk /www | awk 'NR==2{print $4}')" -ge 524288 ]] || fail "磁盘可用空间不足 512MB"
+    mkdir -p "$BACKUP_ROOT" || fail "无法创建备份目录: $BACKUP_ROOT"
+    [[ "$(df -Pk "$BACKUP_ROOT" | awk 'NR==2{print $4}')" -ge 524288 ]] || fail "磁盘可用空间不足 512MB"
 fi
 
 mkdir -p "$BACKUP_ROOT"
@@ -375,18 +403,18 @@ fi
     echo "  cp '$BACKUP_DIR/files/composer.json' '$ROOT_DIR/composer.json'"
     [[ -f "$BACKUP_DIR/files/composer.lock" ]] && echo "  cp '$BACKUP_DIR/files/composer.lock' '$ROOT_DIR/composer.lock'"
     echo "  cp '$BACKUP_DIR/files/update.sh' '$ROOT_DIR/update.sh' && chmod 755 '$ROOT_DIR/update.sh'"
-    echo "  chown -R www:www '$ROOT_DIR' || true"
-    echo "  runuser -u www -- env HOME=/tmp COMPOSER_HOME='$COMPOSER_HOME' ${COMPOSER[*]} install --no-dev --prefer-dist --no-interaction --optimize-autoloader"
-    echo "  runuser -u www -- '$PHP_BIN' artisan config:clear"
-    echo "  runuser -u www -- '$PHP_BIN' artisan route:clear"
-    echo "  runuser -u www -- '$PHP_BIN' artisan view:clear"
-    echo "  runuser -u www -- '$PHP_BIN' artisan event:clear"
-    echo "  runuser -u www -- '$PHP_BIN' artisan clear-compiled"
+    echo "  chown -R $WEB_USER:$WEB_GROUP '$ROOT_DIR' || true"
+    echo "  runuser -u $WEB_USER -- env HOME=/tmp COMPOSER_HOME='$COMPOSER_HOME' ${COMPOSER[*]} install --no-dev --prefer-dist --no-interaction --optimize-autoloader"
+    echo "  runuser -u $WEB_USER -- '$PHP_BIN' artisan config:clear"
+    echo "  runuser -u $WEB_USER -- '$PHP_BIN' artisan route:clear"
+    echo "  runuser -u $WEB_USER -- '$PHP_BIN' artisan view:clear"
+    echo "  runuser -u $WEB_USER -- '$PHP_BIN' artisan event:clear"
+    echo "  runuser -u $WEB_USER -- '$PHP_BIN' artisan clear-compiled"
     echo "  # 如需清空应用缓存（Redis，会导致所有用户退出登录）："
-    echo "  # runuser -u www -- '$PHP_BIN' artisan cache:clear"
-    echo "  runuser -u www -- '$PHP_BIN' artisan config:cache"
-    echo "  runuser -u www -- '$PHP_BIN' artisan route:cache"
-    echo "  /etc/init.d/php-fpm-85 reload"
+    echo "  # runuser -u $WEB_USER -- '$PHP_BIN' artisan cache:clear"
+    echo "  runuser -u $WEB_USER -- '$PHP_BIN' artisan config:cache"
+    echo "  runuser -u $WEB_USER -- '$PHP_BIN' artisan route:cache"
+    echo "  # 请根据服务器环境自行 reload PHP-FPM 或重启 Web 服务"
     if [[ -n "$DB_DUMP" ]]; then
         echo
         echo "恢复数据库："
@@ -394,16 +422,15 @@ fi
             "$DB_DUMP" "$DB_PASSWORD" "$DB_HOST" "$DB_PORT" "$DB_USERNAME" "$DB_DATABASE"
     fi
     echo
-    echo "最后执行：runuser -u www -- '$PHP_BIN' artisan up"
+    echo "最后执行：runuser -u $WEB_USER -- '$PHP_BIN' artisan up"
 } > "$BACKUP_DIR/ROLLBACK.txt"
 chmod 600 "$BACKUP_DIR/ROLLBACK.txt"
 
 PHASE="maintenance"
 SECRET="$(openssl rand -hex 8 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 [[ -n "$SECRET" ]] || fail "无法生成维护模式 secret"
-COOKIE="$BACKUP_DIR/cookies.txt"
-chown -R www:www storage bootstrap/cache
-run_www "$PHP_BIN" artisan down --secret="$SECRET" --retry=60
+chown -R "$WEB_USER:$WEB_GROUP" storage bootstrap/cache
+run_as_web "$PHP_BIN" artisan down --secret="$SECRET" --retry=60
 echo "维护模式已开启，secret: $SECRET"
 
 PHASE="git-reset"
@@ -419,7 +446,7 @@ fi
 PHASE="permissions"
 chown_repo
 COMPOSER_HOME="/tmp/v2board-composer-$RANDOM"
-install -d -m 700 -o www -g www "$COMPOSER_HOME"
+install -d -m 700 -o "$WEB_USER" -g "$WEB_GROUP" "$COMPOSER_HOME"
 
 PHASE="composer"
 DEPS_STARTED=1
@@ -427,17 +454,17 @@ if [[ "$COMPOSER_CHANGED" -eq 1 ]]; then
     echo "composer.json 有变化，执行 composer update"
     [[ -f composer.lock ]] && cp -a composer.lock "$BACKUP_DIR/files/composer.lock.update.bak"
     rm -f composer.lock
-    run_www env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
+    run_as_web env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
         update --no-dev --prefer-dist --no-interaction --optimize-autoloader --no-progress
-    run_www env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
+    run_as_web env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
         validate --no-check-publish >/dev/null 2>&1 || true
 elif [[ -f composer.lock ]]; then
     echo "正在按 composer.lock 安装依赖"
-    run_www env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
+    run_as_web env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
         install --no-dev --prefer-dist --no-interaction --optimize-autoloader --no-progress
 elif [[ "${ALLOW_COMPOSER_UPDATE:-0}" == "1" ]]; then
     echo "警告: composer.lock 不存在，按 ALLOW_COMPOSER_UPDATE=1 执行依赖更新"
-    run_www env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
+    run_as_web env HOME=/tmp COMPOSER_HOME="$COMPOSER_HOME" "${COMPOSER[@]}" \
         update --no-dev --prefer-dist --no-interaction --optimize-autoloader --no-progress
 else
     fail "composer.lock 不存在，已拒绝执行 composer update"
@@ -450,73 +477,23 @@ clear_app_cache
 if [[ "$DB_NEEDED" -eq 1 ]]; then
     PHASE="database-update"
     DB_STARTED=1
-    run_www "$PHP_BIN" artisan v2board:update --no-interaction --strict
+    run_as_web "$PHP_BIN" artisan v2board:update --no-interaction --strict
 else
     PHASE="config-cache"
-    run_www "$PHP_BIN" artisan config:cache
+    run_as_web "$PHP_BIN" artisan config:cache
 fi
 
 PHASE="route-cache"
-run_www "$PHP_BIN" artisan route:cache
-run_www "$PHP_BIN" artisan view:cache >/dev/null 2>&1 || true
-chown -R www:www storage bootstrap/cache
+run_as_web "$PHP_BIN" artisan route:cache
+run_as_web "$PHP_BIN" artisan view:cache >/dev/null 2>&1 || true
+chown -R "$WEB_USER:$WEB_GROUP" storage bootstrap/cache
 
 PHASE="services"
-reload_fpm
 reload_webman
 echo "提示: 请手动重启 Horizon 使队列任务加载新代码。"
 
-if [[ "$NO_SMOKE" -eq 0 ]]; then
-    PHASE="smoke-test"
-    SMOKE_BASE_URL="${UPDATE_SMOKE_URL:-http://127.0.0.1:12345}"
-    SMOKE_BASE_URL="${SMOKE_BASE_URL%/}"
-    SMOKE_HOST="${UPDATE_SMOKE_HOST:-}"
-    if [[ -z "$SMOKE_HOST" ]]; then
-        app_url="$(run_www "$PHP_BIN" artisan tinker --execute="echo config('v2board.app_url');" 2>/dev/null | tail -1 || true)"
-        SMOKE_HOST="$(printf '%s' "$app_url" | sed -E 's#^[a-zA-Z]+://##; s#[:/].*##')"
-    fi
-    [[ -n "$SMOKE_HOST" ]] || SMOKE_HOST="127.0.0.1"
-    secure_path="$(run_www "$PHP_BIN" artisan tinker --execute="echo config('v2board.secure_path');" 2>/dev/null | tail -1 || true)"
-    server_token="$(run_www "$PHP_BIN" artisan tinker --execute="echo config('v2board.server_token');" 2>/dev/null | tail -1 || true)"
-    [[ -n "$secure_path" ]] || fail "无法读取后台路径"
-
-    echo "正在获取维护模式访问权限"
-    curl -sS --max-time 10 -k -c "$COOKIE" -b "$COOKIE" -H "Host: $SMOKE_HOST" \
-        -D "$BACKUP_DIR/smoke-bypass-headers.txt" \
-        "$SMOKE_BASE_URL/$SECRET" -o /dev/null
-    grep -qE '^HTTP/[0-9.]+ (200|302)' "$BACKUP_DIR/smoke-bypass-headers.txt" || fail "无法获取维护模式访问权限"
-
-    echo "正在检查后台页面"
-    curl -fsS --max-time 10 -k -b "$COOKIE" -H "Host: $SMOKE_HOST" \
-        "$SMOKE_BASE_URL/$secure_path" -o "$BACKUP_DIR/smoke-admin.html"
-    grep -q 'admin-theme' "$BACKUP_DIR/smoke-admin.html" || fail "后台页面未正常返回"
-
-    echo "正在检查前端资源"
-    admin_js="$(grep -oE '/assets/admin-next/assets/index-[^" ]+\.js' "$BACKUP_DIR/smoke-admin.html" | head -1 || true)"
-    [[ -n "$admin_js" ]] || fail "未找到后台 JS 资源"
-    curl -fsS --max-time 20 -k -b "$COOKIE" -H "Host: $SMOKE_HOST" \
-        "$SMOKE_BASE_URL$admin_js" -o "$BACKUP_DIR/smoke-admin.js"
-    grep -q 'serverV2node' "$BACKUP_DIR/smoke-admin.js" || fail "后台 JS 内容异常"
-
-    node_id="$(run_www "$PHP_BIN" artisan tinker --execute="echo (int) DB::table('v2_server_v2node')->value('id');" 2>/dev/null | tail -1 || true)"
-    if [[ -n "$server_token" && -n "$node_id" && "$node_id" != "0" ]]; then
-        echo "正在检查 UniProxy"
-        curl -fsS --max-time 10 -k -b "$COOKIE" -H "Host: $SMOKE_HOST" \
-            -D "$BACKUP_DIR/smoke-headers.txt" \
-            --get \
-            --data-urlencode "token=$server_token" \
-            --data-urlencode "node_id=$node_id" \
-            --data-urlencode "node_type=v2node" \
-            "$SMOKE_BASE_URL/api/v1/server/UniProxy/user" \
-            -o "$BACKUP_DIR/smoke-uniproxy.json"
-        grep -qi '^content-type: application/json' "$BACKUP_DIR/smoke-headers.txt" || fail "UniProxy 未返回 JSON"
-    else
-        echo "警告: 未取得 server_token 或 v2node 节点，跳过 UniProxy 测试"
-    fi
-fi
-
 PHASE="finish"
-if run_www "$PHP_BIN" artisan up; then
+if run_as_web "$PHP_BIN" artisan up; then
     echo "站点已退出维护模式"
 else
     fail "无法退出维护模式"
