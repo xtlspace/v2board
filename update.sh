@@ -22,6 +22,7 @@ FORCE=0
 DRY_RUN=0
 KEEP_DOWN=0
 NO_SMOKE=0
+CLEAR_CACHE=0
 
 PHASE="preflight"
 RESET_DONE=0
@@ -49,6 +50,7 @@ usage() {
     echo "  --dry-run    只拉取并显示变更，不修改文件"
     echo "  --keep-down  失败并回滚后保持维护模式"
     echo "  --no-smoke   跳过部署后的冒烟测试"
+    echo "  --clear-cache 清空应用缓存（Redis），会导致所有已登录用户退出登录"
     echo "  -h, --help   显示帮助"
 }
 
@@ -144,6 +146,20 @@ env_value() {
     printf '%s' "$line"
 }
 
+clear_framework_caches() {
+    run_www "$PHP_BIN" artisan config:clear >/dev/null 2>&1 || true
+    run_www "$PHP_BIN" artisan route:clear >/dev/null 2>&1 || true
+    run_www "$PHP_BIN" artisan view:clear >/dev/null 2>&1 || true
+    run_www "$PHP_BIN" artisan event:clear >/dev/null 2>&1 || true
+    run_www "$PHP_BIN" artisan clear-compiled >/dev/null 2>&1 || true
+}
+
+clear_app_cache() {
+    [[ "$CLEAR_CACHE" -eq 1 ]] || return 0
+    echo "警告: 将清空应用缓存（Redis），所有已登录用户会退出登录"
+    run_www "$PHP_BIN" artisan cache:clear >/dev/null 2>&1 || true
+}
+
 restore_db() {
     [[ -n "${DB_DUMP:-}" && -f "$DB_DUMP" ]] || return 0
     echo "正在恢复数据库: $DB_DUMP"
@@ -196,7 +212,8 @@ rollback() {
         ROLLBACK_FAILED=1
     fi
 
-    run_www "$PHP_BIN" artisan optimize:clear >/dev/null 2>&1 || true
+    clear_framework_caches
+    clear_app_cache
     run_www "$PHP_BIN" artisan config:cache >/dev/null 2>&1 || true
     run_www "$PHP_BIN" artisan route:cache >/dev/null 2>&1 || true
 
@@ -254,6 +271,7 @@ while [[ $# -gt 0 ]]; do
         --dry-run) DRY_RUN=1; shift ;;
         --keep-down) KEEP_DOWN=1; shift ;;
         --no-smoke) NO_SMOKE=1; shift ;;
+        --clear-cache) CLEAR_CACHE=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) usage; fail "未知参数: $1" ;;
     esac
@@ -435,7 +453,13 @@ fi
     echo "  cp '$BACKUP_DIR/files/update.sh' '$ROOT_DIR/update.sh' && chmod 755 '$ROOT_DIR/update.sh'"
     echo "  chown -R www:www '$ROOT_DIR' || true"
     echo "  runuser -u www -- env HOME=/tmp COMPOSER_HOME='$COMPOSER_HOME' ${COMPOSER[*]} install --no-dev --prefer-dist --no-interaction --optimize-autoloader"
-    echo "  runuser -u www -- '$PHP_BIN' artisan optimize:clear"
+    echo "  runuser -u www -- '$PHP_BIN' artisan config:clear"
+    echo "  runuser -u www -- '$PHP_BIN' artisan route:clear"
+    echo "  runuser -u www -- '$PHP_BIN' artisan view:clear"
+    echo "  runuser -u www -- '$PHP_BIN' artisan event:clear"
+    echo "  runuser -u www -- '$PHP_BIN' artisan clear-compiled"
+    echo "  # 如需清空应用缓存（Redis，会导致所有用户退出登录）："
+    echo "  # runuser -u www -- '$PHP_BIN' artisan cache:clear"
     echo "  runuser -u www -- '$PHP_BIN' artisan config:cache"
     echo "  runuser -u www -- '$PHP_BIN' artisan route:cache"
     echo "  /etc/init.d/php-fpm-85 reload"
@@ -500,7 +524,8 @@ else
 fi
 
 PHASE="cache"
-run_www "$PHP_BIN" artisan optimize:clear
+clear_framework_caches
+clear_app_cache
 
 if [[ "$DB_NEEDED" -eq 1 ]]; then
     PHASE="database-update"
