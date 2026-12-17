@@ -82,7 +82,8 @@ export const periodLabels = {
   two_year_price: '两年付',
   three_year_price: '三年付',
   onetime_price: '一次性',
-  reset_price: '流量重置包'
+  reset_price: '流量重置包',
+  deposit: '充值'
 }
 
 export const orderStatus = {

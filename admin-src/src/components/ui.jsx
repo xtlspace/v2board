@@ -51,12 +51,13 @@ export function DataTable({
   emptyText = '暂无数据',
   scroll = { x: 'max-content' },
   rowClassName,
-  onRow
+  onRow,
+  size = 'middle'
 }) {
   return (
     <Table
       rowKey={rowKey}
-      size="middle"
+      size={size}
       columns={columns}
       dataSource={dataSource || []}
       loading={loading}

@@ -78,8 +78,13 @@ class OrderController extends Controller
             }
         }
         $payments = Payment::whereIn('id', $res->pluck('payment_id')->toArray())->get()->keyBy('id');
+        $users = User::whereIn('id', $res->pluck('user_id')->filter()->unique()->values()->toArray())
+            ->select(['id', 'email'])
+            ->get()
+            ->keyBy('id');
         for ($i = 0; $i < count($res); $i++) {
             $res[$i]['payment_name'] = isset($payments[$res[$i]['payment_id']]) ? $payments[$res[$i]['payment_id']]->name . '(' . $res[$i]['payment_id'] . ')' : '-';
+            $res[$i]['user_email'] = isset($users[$res[$i]['user_id']]) ? $users[$res[$i]['user_id']]->email : null;
         }
         return response([
             'data' => $res,

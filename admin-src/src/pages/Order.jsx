@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Badge, Button, Input, Modal, Select, Drawer, Space, Tooltip, message, Descriptions, Dropdown, Menu } from 'antd'
+import { Button, Input, Modal, Select, Drawer, Space, Tooltip, message, Descriptions, Dropdown, Menu } from 'antd'
 import { PlusOutlined, FilterOutlined, QuestionCircleOutlined, CaretDownOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { DataTable, TableBlock } from '../components/ui'
@@ -180,8 +180,15 @@ export default function Order() {
     { title: '类型', dataIndex: 'type', key: 'type', width: 65, render: (v) => typeText[v] || v },
     { title: '订阅计划', dataIndex: 'plan_name', key: 'plan_name', width: 110, render: (v) => v || '-' },
     { title: '支付接口', dataIndex: 'payment_name', key: 'payment_name', width: 110, render: (v) => v || '-' },
-    { title: '周期', dataIndex: 'period', key: 'period', width: 75, render: (v) => <span className="badge badge-light">{periodLabels[v] || v}</span> },
+    { title: '周期', dataIndex: 'period', key: 'period', width: 75, render: (v) => periodLabels[v] || v },
     { title: '支付金额', dataIndex: 'total_amount', key: 'total_amount', width: 85, align: 'right', render: (v) => (v / 100).toFixed(2) },
+    {
+      title: '消费用户',
+      dataIndex: 'user_email',
+      key: 'user_email',
+      width: 190,
+      render: (v, row) => (v ? `${v}(${row.user_id})` : '-')
+    },
     {
       title: isMobile ? (
         '订单状态'
@@ -198,11 +205,22 @@ export default function Order() {
       width: 145,
       render: (v) => {
         const status = orderStatus[v] || { text: v }
-        const badgeStatus = ['error', 'processing', 'default', 'success', 'default'][v] || 'default'
+        const statusStyles = {
+          0: { background: '#fffbe6', color: '#ad6800' },
+          1: { background: '#e6f4ff', color: '#0958d9' },
+          2: { background: '#fff1f0', color: '#cf1322' },
+          3: { background: '#f6ffed', color: '#389e0d' },
+          4: { background: '#f9f0ff', color: '#722ed1' }
+        }
         return (
-          <span>
-            <Badge status={badgeStatus} />
-            <span>{status.text}</span>
+          <span style={{
+            display: 'inline-block',
+            padding: '2px 8px',
+            borderRadius: 4,
+            lineHeight: 1.5,
+            ...(statusStyles[v] || { background: '#fafafa', color: '#595959' })
+          }}>
+            {status.text}
           </span>
         )
       }
@@ -211,34 +229,52 @@ export default function Order() {
       title: '佣金金额',
       dataIndex: 'commission_balance',
       key: 'commission_balance',
-      width: 85,
+      width: 110,
       align: 'right',
-      render: (v, row) => (row.status === 0 || row.status === 2 ? '-' : v ? (v / 100).toFixed(2) : '-')
-    },
-    {
-      title: '佣金状态',
-      dataIndex: 'commission_status',
-      key: 'commission_status',
-      width: 95,
       render: (v, row) => {
         if (row.status === 0 || row.status === 2 || !row.commission_balance) return '-'
-        if (v === 2) return <span className="badge badge-success">{commissionStatus[v].text}</span>
+        const status = Number(row.commission_status)
+        const statusText = (commissionStatus[status] || {}).text || '-'
+        const amount = (v / 100).toFixed(2)
+        const baseStyle = {
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          padding: '2px 8px',
+          borderRadius: 4,
+          lineHeight: 1.5,
+          fontVariantNumeric: 'tabular-nums'
+        }
+        let boxStyle = { ...baseStyle }
+        if (status === 0) {
+          boxStyle = { ...baseStyle, background: '#fffbe6', color: '#ad6800' }
+        } else if (status === 2) {
+          boxStyle = { ...baseStyle, background: '#f6ffed', color: '#389e0d' }
+        } else if (status === 3) {
+          boxStyle = { ...baseStyle, background: '#fff1f0', color: '#cf1322' }
+        }
+        const amountNode = (
+          <span style={boxStyle} title={`佣金状态：${statusText}`}>
+            <span>{amount}</span>
+          </span>
+        )
+        if (status === 2) return amountNode
         return (
           <Dropdown
             trigger={['click']}
             overlay={
               <Menu
                 items={[
-                  { key: '0', label: '待确认', disabled: v === 0, onClick: () => updateCommission(row.trade_no, 0) },
-                  { key: '1', label: '有效', disabled: v === 1, onClick: () => updateCommission(row.trade_no, 1) },
-                  { key: '3', label: '无效', disabled: v === 3, onClick: () => updateCommission(row.trade_no, 3) }
+                  { key: '0', label: '待确认', disabled: status === 0, onClick: () => updateCommission(row.trade_no, 0) },
+                  { key: '1', label: '发放中', disabled: status === 1, onClick: () => updateCommission(row.trade_no, 1) },
+                  { key: '3', label: '无效', disabled: status === 3, onClick: () => updateCommission(row.trade_no, 3) }
                 ]}
               />
             }
           >
-            <a>
-              <span className={`badge badge-${(commissionStatus[v] || {}).color || 'default'} mr-1`} />
-              {commissionStatus[v] ? commissionStatus[v].text : '-'} ▾
+            <a onClick={(e) => e.preventDefault()} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              {amountNode}
+              <CaretDownOutlined style={{ fontSize: 12 }} />
             </a>
           </Dropdown>
         )
@@ -304,7 +340,7 @@ export default function Order() {
         dataSource={rows}
         columns={isMobile ? mobileColumns : columns}
         loading={loading}
-        scroll={{ x: isMobile ? mobileScrollX : 1232 }}
+        scroll={{ x: isMobile ? mobileScrollX : 1352 }}
         pagination={{
           ...pagination,
           showSizeChanger: true,

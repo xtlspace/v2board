@@ -1306,8 +1306,10 @@ html[data-header="dark"] .icon-btn:hover { background: rgba(255, 255, 255, .1); 
 .rule-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: nowrap; }
 .rule-row:last-child { border-bottom: 0; }
 .rule-main { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
-.rule-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.rule-origin { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .rule-arrow { color: var(--faint); }
+.rule-combined-label { color: var(--faint); font-size: 13px; }
+.rule-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .dialer-rules { padding: 4px 24px 8px; }
 .dialer-rules .rule-row .tag { font-size: 14px; line-height: 22px; padding: 1px 10px; }
 .dialer-rules .rule-row .btn-sm { height: 24px; padding: 0 8px; }
@@ -1345,6 +1347,8 @@ html[data-header="dark"] .icon-btn:hover { background: rgba(255, 255, 255, .1); 
     .dialer-rules { padding: 4px 16px 8px; }
     .dialer-rules .rule-main { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
     .dialer-rules .rule-main::-webkit-scrollbar { display: none; }
+    .dialer-rules .rule-origin,
+    .dialer-rules .rule-combined-label { display: none; }
     .reset-link { font-size: 11px; }
 }
 

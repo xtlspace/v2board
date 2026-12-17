@@ -14,6 +14,7 @@ function dialerCard(dialer, onChanged) {
         const node = list.find(item => Number(item.id) === Number(id));
         return node ? node.name : `#${id}`;
     };
+    const combinedNodeName = (inName, outName) => `${outName}(${inName})`;
 
     const openEditor = rule => {
         const inSelect = select(inNodes.map(node => ({ value: String(node.id), label: node.name })), rule ? String(rule.in_node_id) : (inNodes[0] ? String(inNodes[0].id) : ''), null);
@@ -69,11 +70,20 @@ function dialerCard(dialer, onChanged) {
         body.appendChild(emptyBlock({ iconName: 'wifi', title: t('暂无数据') }));
     } else {
         rules.forEach(rule => {
+            const inName = nodeName(inNodes, rule.in_node_id);
+            const outName = nodeName(outNodes, rule.out_node_id);
             body.appendChild(h('div', { class: 'rule-row' },
                 h('div', { class: 'rule-main' },
-                    h('span', { class: 'tag tag-primary' }, nodeName(inNodes, rule.in_node_id)),
-                    h('span', { class: 'rule-arrow' }, '→'),
-                    h('span', { class: 'tag tag-success' }, nodeName(outNodes, rule.out_node_id))
+                    h('div', { class: 'rule-origin' },
+                        h('span', { class: 'tag tag-primary' }, inName),
+                        h('span', { class: 'rule-arrow' }, '→'),
+                        h('span', { class: 'tag tag-success' }, outName)
+                    ),
+                    h('span', { class: 'rule-combined-label' }, `${t('合成节点')}：`),
+                    h('span', {
+                        class: 'tag tag-primary rule-combined',
+                        title: `${inName} → ${outName}`
+                    }, combinedNodeName(inName, outName))
                 ),
                 h('div', { class: 'rule-actions' },
                     button('', { size: 'sm', iconName: 'edit', title: t('编辑'), onClick: () => openEditor(rule) }),

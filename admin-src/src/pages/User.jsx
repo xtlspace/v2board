@@ -24,6 +24,15 @@ import { portraitUrl } from '../settings'
 
 const GB = 1073741824
 
+const tagBaseStyle = {
+  display: 'inline-block',
+  padding: '2px 7px',
+  borderRadius: 4,
+  lineHeight: 1.45
+}
+const tagSuccessStyle = { ...tagBaseStyle, background: '#f6ffed', color: '#389e0d' }
+const tagDangerStyle = { ...tagBaseStyle, background: '#fff1f0', color: '#cf1322' }
+
 const filterKeys = [
   { key: 'email', title: '邮箱', condition: ['模糊'] },
   { key: 'id', title: '用户ID', condition: ['=', '>=', '>', '<', '<='] },
@@ -326,7 +335,7 @@ export default function User() {
         </span>
       )
     },
-    { title: '状态', dataIndex: 'banned', key: 'banned', sorter: true, render: (v) => <span className={`badge badge-${v ? 'danger' : 'success'}`}>{v ? '封禁' : '正常'}</span> },
+    { title: '状态', dataIndex: 'banned', key: 'banned', sorter: true, render: (v) => <span style={v ? tagDangerStyle : tagSuccessStyle}>{v ? '封禁' : '正常'}</span> },
     { title: '订阅', dataIndex: 'plan_name', key: 'plan_id', sorter: true, render: (v) => v || '-' },
     {
       title: '权限组',
@@ -344,7 +353,7 @@ export default function User() {
       dataIndex: 'total_used',
       key: 'total_used',
       sorter: true,
-      render: (v, row) => <span className={`badge badge-${Number(v) > Number(row.transfer_enable) ? 'danger' : 'success'}`}>{v}</span>
+      render: (v, row) => <span style={Number(v) > Number(row.transfer_enable) ? tagDangerStyle : tagSuccessStyle}>{v}</span>
     },
     { title: '流量(G)', dataIndex: 'transfer_enable', key: 'transfer_enable', sorter: true },
     {
@@ -362,7 +371,7 @@ export default function User() {
       key: 'expired_at',
       sorter: true,
       render: (v) => (
-        <span className={`badge badge-${v && v * 1000 < Date.now() ? 'danger' : 'success'}`}>
+        <span style={v && v * 1000 < Date.now() ? tagDangerStyle : tagSuccessStyle}>
           {v ? time(v, 'YYYY/MM/DD HH:mm') : '长期有效'}
         </span>
       )
@@ -529,6 +538,7 @@ export default function User() {
         dataSource={rows}
         columns={columns}
         loading={loading}
+        size="small"
         scroll={{ x: 'max-content' }}
         pagination={
           isMobile
@@ -611,17 +621,27 @@ export default function User() {
       </Drawer>
 
       <Drawer
+        className="v2board-user-edit-drawer"
         title={editRecord ? `编辑用户 #${editRecord.id}` : '编辑用户'}
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        width={620}
+        width={isMobile ? '100%' : 620}
+        bodyStyle={isMobile ? { padding: 16 } : undefined}
+        footerStyle={isMobile ? { padding: '10px 16px' } : undefined}
         footer={
-          <div className="text-right">
-            <Space>
-              <Button onClick={() => setEditOpen(false)}>取消</Button>
-              <Button type="primary" loading={saving} onClick={saveEdit}>提交</Button>
-            </Space>
-          </div>
+          isMobile ? (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Button style={{ flex: 1 }} onClick={() => setEditOpen(false)}>取消</Button>
+              <Button style={{ flex: 1 }} type="primary" loading={saving} onClick={saveEdit}>提交</Button>
+            </div>
+          ) : (
+            <div className="text-right">
+              <Space>
+                <Button onClick={() => setEditOpen(false)}>取消</Button>
+                <Button type="primary" loading={saving} onClick={saveEdit}>提交</Button>
+              </Space>
+            </div>
+          )
         }
       >
         {editRecord ? (
@@ -660,61 +680,61 @@ export default function User() {
               />
             </div>
             <div className="row">
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>套餐流量 (GB)</label>
                   <Input value={editRecord.transfer_enable} onChange={(e) => setEditRecord({ ...editRecord, transfer_enable: e.target.value })} />
                 </div>
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>设备数限制</label>
                   <Input value={editRecord.device_limit} onChange={(e) => setEditRecord({ ...editRecord, device_limit: e.target.value })} />
                 </div>
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>上行流量 (GB)</label>
                   <Input value={editRecord.u} onChange={(e) => setEditRecord({ ...editRecord, u: e.target.value })} />
                 </div>
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>下行流量 (GB)</label>
                   <Input value={editRecord.d} onChange={(e) => setEditRecord({ ...editRecord, d: e.target.value })} />
                 </div>
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>余额</label>
                   <Input value={editRecord.balance} onChange={(e) => setEditRecord({ ...editRecord, balance: e.target.value })} />
                 </div>
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>佣金</label>
                   <Input value={editRecord.commission_balance} onChange={(e) => setEditRecord({ ...editRecord, commission_balance: e.target.value })} />
                 </div>
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>推荐返利比例 (%)</label>
                   <Input value={editRecord.commission_rate} onChange={(e) => setEditRecord({ ...editRecord, commission_rate: e.target.value })} />
                 </div>
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>专属折扣 (%)</label>
                   <Input value={editRecord.discount} onChange={(e) => setEditRecord({ ...editRecord, discount: e.target.value })} />
                 </div>
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>限速 (Mbps)</label>
                   <Input value={editRecord.speed_limit} onChange={(e) => setEditRecord({ ...editRecord, speed_limit: e.target.value })} />
                 </div>
               </div>
-              <div className="col-6">
+              <div className="col-12 col-sm-6">
                 <div className="form-group">
                   <label>邀请人邮箱</label>
                   <Input value={editRecord.invite_user_email} onChange={(e) => setEditRecord({ ...editRecord, invite_user_email: e.target.value })} />

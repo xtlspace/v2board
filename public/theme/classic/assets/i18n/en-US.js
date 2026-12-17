@@ -43,6 +43,7 @@ window.settings.i18n['en-US'] = {
   '确认中的佣金': 'Pending commission',
   '佣金将会在确认后会到达你的佣金账户。': 'The commission will reach your commission account after review.',
   '邀请码管理': 'Invitation Code Management',
+  '合成节点': 'Merged node',
   '被邀请用户将获得 {hour} 小时试用时间': 'Invited users will receive a {hour}-hour trial',
   '生成邀请码': 'Generate invitation code',
   '佣金发放记录': 'Commission Income Record',

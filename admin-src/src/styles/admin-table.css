@@ -1,0 +1,4 @@
+.v2board-user-table .ant-table.ant-table-small .ant-table-thead > tr > th,
+.v2board-user-table .ant-table.ant-table-small .ant-table-tbody > tr > td {
+  padding: 10px 8px;
+}
