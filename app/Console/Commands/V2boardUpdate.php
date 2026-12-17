@@ -106,8 +106,6 @@ class V2boardUpdate extends Command
             }
         }
 
-        \Artisan::call('horizon:terminate');
-
         if ($errorCount > 0) {
             $this->warn(sprintf(
                 'SQL 共失败 %d 条，其中可忽略 %d 条、未预期 %d 条；日志: %s',
@@ -123,7 +121,7 @@ class V2boardUpdate extends Command
             return self::FAILURE;
         }
 
-        $this->info('更新完毕，队列服务已重启，你无需进行任何操作。');
+        $this->info('数据库更新完毕，请手动重启 Horizon 使队列任务加载新代码。');
         return self::SUCCESS;
     }
 

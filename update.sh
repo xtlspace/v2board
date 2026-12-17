@@ -13,8 +13,6 @@ cd "$ROOT_DIR"
 PHP_BIN="${PHP_BIN:-php}"
 LOCK_FILE="/tmp/v2board-update.lock"
 BACKUP_ROOT="/www/backup/v2board-update"
-SUPERVISORCTL="/www/server/panel/pyenv/bin/supervisorctl"
-SUPERVISOR_CONF="/etc/supervisor/supervisord.conf"
 
 SKIP_GIT=0
 WITH_DB=0
@@ -30,7 +28,6 @@ DB_STARTED=0
 DB_NEEDED=0
 DEPS_STARTED=0
 COMPOSER_CHANGED=0
-HORIZON_WAS_RUNNING=0
 ROLLBACK_FAILED=0
 COMPOSER_HOME=""
 COOKIE=""
@@ -60,76 +57,6 @@ run_www() {
 
 chown_repo() {
     chown -R www:www "$ROOT_DIR" 2>/dev/null || true
-}
-
-supervisor_running() {
-    [[ -x "$SUPERVISORCTL" ]] || return 1
-    "$SUPERVISORCTL" -c "$SUPERVISOR_CONF" status 2>/dev/null | grep -q 'v2board.*RUNNING'
-}
-
-supervisor_program_exists() {
-    [[ -x "$SUPERVISORCTL" ]] || return 1
-    "$SUPERVISORCTL" -c "$SUPERVISOR_CONF" status 2>/dev/null | grep -q '^v2board:'
-}
-
-reload_fpm() {
-    if [[ -x /etc/init.d/php-fpm-85 ]]; then
-        /etc/init.d/php-fpm-85 reload >/dev/null 2>&1 || true
-    elif systemctl list-unit-files --no-legend php-fpm-85.service 2>/dev/null | grep -q php-fpm-85; then
-        systemctl reload php-fpm-85 >/dev/null 2>&1 || true
-    else
-        echo "警告: 未找到 php-fpm-85，请手动 reload PHP-FPM"
-    fi
-}
-
-reload_webman() {
-    if pgrep -f '[w]ebman.php' >/dev/null 2>&1 && [[ -f webman.php && -f cli-php.ini ]]; then
-        run_www "$PHP_BIN" -c cli-php.ini webman.php reload >/dev/null 2>&1 || true
-    fi
-}
-
-stop_horizon() {
-    [[ "$HORIZON_WAS_RUNNING" -eq 1 && -x "$SUPERVISORCTL" ]] || return 0
-    "$SUPERVISORCTL" -c "$SUPERVISOR_CONF" stop 'v2board:*' >/dev/null 2>&1 || true
-}
-
-start_horizon() {
-    [[ "$HORIZON_WAS_RUNNING" -eq 1 ]] || return 0
-    [[ -x "$SUPERVISORCTL" ]] || return 1
-    "$SUPERVISORCTL" -c "$SUPERVISOR_CONF" start 'v2board:*' >/dev/null 2>&1 || true
-
-    local i
-    for i in $(seq 1 15); do
-        supervisor_running && return 0
-        sleep 1
-    done
-
-    echo "警告: Horizon 未能自动恢复"
-    return 1
-}
-
-restart_horizon() {
-    [[ "$HORIZON_WAS_RUNNING" -eq 1 ]] || return 0
-    local i
-
-    if supervisor_running; then
-        run_www "$PHP_BIN" artisan horizon:terminate >/dev/null 2>&1 || true
-        for i in $(seq 1 30); do
-            supervisor_running && return 0
-            sleep 1
-        done
-    fi
-
-    if [[ -x "$SUPERVISORCTL" ]]; then
-        "$SUPERVISORCTL" -c "$SUPERVISOR_CONF" start 'v2board:*' >/dev/null 2>&1 || true
-        for i in $(seq 1 10); do
-            supervisor_running && return 0
-            sleep 1
-        done
-    fi
-
-    echo "警告: Horizon 未能自动恢复"
-    return 1
 }
 
 env_value() {
@@ -176,7 +103,6 @@ restore_db() {
 rollback() {
     echo
     echo "=== 开始自动回滚到 $OLD_HEAD ==="
-    stop_horizon
 
     if [[ "$DB_STARTED" -eq 1 ]]; then
         restore_db
@@ -218,7 +144,6 @@ rollback() {
     run_www "$PHP_BIN" artisan route:cache >/dev/null 2>&1 || true
 
     reload_fpm
-    start_horizon || ROLLBACK_FAILED=1
     chown -R www:www storage bootstrap/cache
 
     if [[ "$ROLLBACK_FAILED" -eq 1 ]]; then
@@ -282,7 +207,6 @@ id www >/dev/null 2>&1 || fail "系统用户 www 不存在"
 command -v runuser >/dev/null 2>&1 || fail "未安装 runuser"
 command -v flock >/dev/null 2>&1 || fail "未安装 flock"
 command -v pgrep >/dev/null 2>&1 || fail "未安装 pgrep"
-[[ -x "$SUPERVISORCTL" ]] || fail "未找到 supervisorctl: $SUPERVISORCTL"
 command -v "$PHP_BIN" >/dev/null 2>&1 || fail "PHP 不存在: $PHP_BIN"
 [[ -f artisan ]] || fail "未找到 artisan，请确认脚本位于项目根目录"
 [[ -f .env ]] || fail "未找到 .env，拒绝执行更新"
@@ -474,10 +398,6 @@ fi
 } > "$BACKUP_DIR/ROLLBACK.txt"
 chmod 600 "$BACKUP_DIR/ROLLBACK.txt"
 
-if supervisor_program_exists || pgrep -f '[a]rtisan horizon' >/dev/null 2>&1; then
-    HORIZON_WAS_RUNNING=1
-fi
-
 PHASE="maintenance"
 SECRET="$(openssl rand -hex 8 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 [[ -n "$SECRET" ]] || fail "无法生成维护模式 secret"
@@ -544,7 +464,7 @@ chown -R www:www storage bootstrap/cache
 PHASE="services"
 reload_fpm
 reload_webman
-restart_horizon || fail "Horizon 未能恢复"
+echo "提示: 请手动重启 Horizon 使队列任务加载新代码。"
 
 if [[ "$NO_SMOKE" -eq 0 ]]; then
     PHASE="smoke-test"
@@ -608,3 +528,4 @@ find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/nu
 
 echo
 echo "更新完成，备份目录: $BACKUP_DIR"
+echo "提示: 请手动重启 Horizon 使队列任务加载新代码。"
