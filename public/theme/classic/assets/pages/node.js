@@ -43,7 +43,12 @@ export async function mount(el) {
         return;
     }
 
-    const available = Boolean(subscribe && subscribe.plan_id && subscribe.expired_at && Number(subscribe.expired_at) > nowSeconds());
+    const notExpired = Boolean(subscribe && (
+        subscribe.expired_at === null
+        || subscribe.expired_at === undefined
+        || Number(subscribe.expired_at) > nowSeconds()
+    ));
+    const available = Boolean(subscribe && subscribe.plan_id && notExpired);
     const state = { keyword: '' };
 
     const searchInput = h('input', {
