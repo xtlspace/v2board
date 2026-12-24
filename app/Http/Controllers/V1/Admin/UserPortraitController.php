@@ -888,6 +888,7 @@ class UserPortraitController extends Controller
             'ip_region' => 'nullable|string|max:128',
             'ip_city' => 'nullable|string|max:128',
             'ip_isp' => 'nullable|string|max:128',
+            'ip' => 'nullable|string|max:64',
             'original_host' => 'required|string|max:255',
             'port' => 'nullable|integer|between:1,65535',
         ]);
@@ -902,6 +903,12 @@ class UserPortraitController extends Controller
         if ($isp !== '') {
             $this->assertValidIspExpression($isp);
         }
+        $ip = trim((string) ($data['ip'] ?? ''));
+        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            throw ValidationException::withMessages([
+                'ip' => 'IP 格式不正确',
+            ]);
+        }
 
         $context = [
             'user_id' => (string) ($data['user_id'] ?? ''),
@@ -910,6 +917,7 @@ class UserPortraitController extends Controller
             'region' => (string) ($data['ip_region'] ?? ''),
             'city' => (string) ($data['ip_city'] ?? ''),
             'isp' => $isp,
+            'ip' => $ip,
             'host' => (string) $data['original_host'],
             'port' => $data['port'] ?? null,
         ];
@@ -946,6 +954,7 @@ class UserPortraitController extends Controller
             'ip_region' => 'nullable|string|max:128',
             'ip_city' => 'nullable|string|max:128',
             'ip_isp' => 'nullable|string|max:128',
+            'ip_cidr' => 'nullable|string|max:1024',
             'original_host' => 'nullable|string|max:255',
             'replace_host' => 'nullable|string|max:255|required_unless:type,1',
             'replace_port' => 'nullable|integer|between:1,65535',
@@ -963,6 +972,19 @@ class UserPortraitController extends Controller
         if (!empty($data['ip_isp'])) {
             $data['ip_isp'] = trim((string) $data['ip_isp']);
             $this->assertValidIspExpression($data['ip_isp']);
+        }
+        if (array_key_exists('ip_cidr', $data)) {
+            $ipCidr = trim((string) ($data['ip_cidr'] ?? ''));
+            if ($ipCidr !== '') {
+                if (!(new SubRuleMatcher())->validateIpCidrExpression($ipCidr)) {
+                    throw ValidationException::withMessages([
+                        'ip_cidr' => 'IP 段格式错误，请输入 IP 或 CIDR，多个用逗号分隔',
+                    ]);
+                }
+                $data['ip_cidr'] = $ipCidr;
+            } else {
+                $data['ip_cidr'] = null;
+            }
         }
 
         foreach (['original_host', 'replace_host'] as $field) {

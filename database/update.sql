@@ -843,3 +843,19 @@ CREATE TABLE IF NOT EXISTS `v2_server_v2node_user` (
   PRIMARY KEY (`node_id`,`user_id`),
   KEY `idx_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定制节点授权用户';
+
+-- 用户画像替换规则：直接匹配 IP / CIDR
+SET @has_sub_rule_ip_cidr = (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'v2_sub_rule'
+    AND column_name = 'ip_cidr'
+);
+SET @add_sub_rule_ip_cidr_sql = IF(
+  @has_sub_rule_ip_cidr = 0,
+  'ALTER TABLE `v2_sub_rule` ADD COLUMN `ip_cidr` varchar(1024) DEFAULT NULL COMMENT ''匹配IP/CIDR，多个用逗号分隔'' AFTER `ip_isp`',
+  'SELECT 1'
+);
+PREPARE add_sub_rule_ip_cidr_stmt FROM @add_sub_rule_ip_cidr_sql;
+EXECUTE add_sub_rule_ip_cidr_stmt;
+DEALLOCATE PREPARE add_sub_rule_ip_cidr_stmt;

@@ -867,6 +867,10 @@
                     <div class="hint" style="margin-top:4px">NOT: 取反匹配，FULL: 精确匹配</div>
                 </div>
             </div>
+            <div class="form-row">
+                <label>匹配 IP / IP段 <span class="hint">支持单个 IP 或 CIDR，IPv4/IPv6，多个用逗号分隔；可加 NOT: 取反</span></label>
+                <input type="text" id="ruleIpCidr" placeholder="例如：1.2.3.0/24, 2001:db8::/32">
+            </div>
             <div class="form-row" id="ruleOriginalHostRow">
                 <label>原 Host <span class="hint">留空=替换所有节点</span></label>
                 <input type="text" id="ruleOriginalHost" placeholder="例如：sg.example.com">
@@ -939,6 +943,12 @@
                 <div class="form-row">
                     <label>运营商</label>
                     <input type="text" id="testIsp" placeholder="例如：电信">
+                </div>
+            </div>
+            <div class="form-inline">
+                <div class="form-row">
+                    <label>IP</label>
+                    <input type="text" id="testIp" placeholder="例如：1.2.3.4">
                 </div>
             </div>
             <div class="form-inline">
@@ -2651,6 +2661,7 @@ function ruleConditionTags(r) {
     if (r.ip_region) parts.push('省份: ' + displayRuleValue(r.ip_region));
     if (r.ip_city) parts.push('城市: ' + displayRuleValue(r.ip_city));
     if (r.ip_isp) parts.push('运营商: ' + displayRuleValue(r.ip_isp));
+    if (r.ip_cidr) parts.push('IP段: ' + displayRuleValue(r.ip_cidr));
     if (!parts.length) return '<span class="text-muted">不限制</span>';
     return '<div class="rule-condition-tags">' + parts.map(function(part) {
         return '<span class="rule-condition-tag">' + part + '</span>';
@@ -2779,6 +2790,7 @@ function openRuleModal(rule) {
     document.getElementById('ruleSort').value = rule ? (rule.sort || 0) : 0;
     document.getElementById('ruleUserAgent').value = rule ? (rule.user_agent || '') : '';
     document.getElementById('ruleUserId').value = rule ? (rule.user_id || '') : '';
+    document.getElementById('ruleIpCidr').value = rule ? (rule.ip_cidr || '') : '';
     document.getElementById('ruleOriginalHost').value = rule ? (rule.original_host || '') : '';
     document.getElementById('ruleReplaceHost').value = rule ? (rule.replace_host || '') : '';
     document.getElementById('ruleReplacePort').value = rule ? (rule.replace_port || '') : '';
@@ -2870,6 +2882,7 @@ document.getElementById('saveRuleBtn').addEventListener('click', function() {
         ip_region: document.getElementById('ruleRegion').value.trim() || null,
         ip_city: document.getElementById('ruleCity').value.trim() || null,
         ip_isp: document.getElementById('ruleIsp').value || null,
+        ip_cidr: document.getElementById('ruleIpCidr').value.trim() || null,
         original_host: type === 1 ? null : (document.getElementById('ruleOriginalHost').value.trim() || null),
         replace_host: type === 1 ? null : (document.getElementById('ruleReplaceHost').value.trim() || null),
         replace_port: type === 1 ? null : (parseInt(document.getElementById('ruleReplacePort').value, 10) || null),
@@ -2947,6 +2960,7 @@ document.getElementById('runRuleTestBtn').addEventListener('click', function() {
         ip_region: document.getElementById('testRegion').value.trim() || null,
         ip_city: document.getElementById('testCity').value.trim() || null,
         ip_isp: document.getElementById('testIsp').value.trim() || null,
+        ip: document.getElementById('testIp').value.trim() || null,
         original_host: host,
         port: parseInt(document.getElementById('testPort').value, 10) || null
     };

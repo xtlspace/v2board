@@ -21,13 +21,21 @@ class SubRuleMatcher
             return $servers;
         }
 
-        foreach ($servers as $key => $server) {
-            $ruleContext = $context;
-            $ruleContext['host'] = (string) ($server['host'] ?? '');
-            $ruleContext['port'] = $server['port'] ?? null;
+        // 请求级条件对所有节点都相同，先按规则计算一次，避免在每个节点上重复解析表达式和匹配 IP/CIDR。
+        $candidateRules = [];
+        foreach ($rules as $rule) {
+            if ($this->matchesRequestConditions($rule, $context)) {
+                $candidateRules[] = $rule;
+            }
+        }
+        if (empty($candidateRules)) {
+            return $servers;
+        }
 
-            foreach ($rules as $rule) {
-                if (!$this->matches($rule, $ruleContext)) {
+        foreach ($servers as $key => $server) {
+            $host = (string) ($server['host'] ?? '');
+            foreach ($candidateRules as $rule) {
+                if (!$this->matchOriginalHost($rule, $host)) {
                     continue;
                 }
                 if ((int) $rule->type === 1) {
@@ -84,6 +92,14 @@ class SubRuleMatcher
 
     public function matches(SubRule $rule, array $context): bool
     {
+        if (!$this->matchesRequestConditions($rule, $context)) {
+            return false;
+        }
+        return $this->matchOriginalHost($rule, (string) ($context['host'] ?? ''));
+    }
+
+    private function matchesRequestConditions(SubRule $rule, array $context): bool
+    {
         if (!$this->matchField($rule->user_agent, (string) ($context['user_agent'] ?? ''), false)) {
             return false;
         }
@@ -99,13 +115,128 @@ class SubRuleMatcher
         if (!$this->matchIspExpression((string) ($rule->ip_isp ?? ''), (string) ($context['isp'] ?? ''))) {
             return false;
         }
+        if (!$this->matchIpCidr((string) ($rule->ip_cidr ?? ''), (string) ($context['ip'] ?? ''))) {
+            return false;
+        }
         if (!$this->matchField($rule->user_id, (string) ($context['user_id'] ?? ''))) {
             return false;
         }
-        if ($rule->original_host && $rule->original_host !== (string) ($context['host'] ?? '')) {
+        return true;
+    }
+
+    private function matchOriginalHost(SubRule $rule, string $host): bool
+    {
+        if (!$rule->original_host) {
+            return true;
+        }
+        return $rule->original_host === $host;
+    }
+
+    public function validateIpCidrExpression(string $expression): bool
+    {
+        $expression = trim($expression);
+        if ($expression === '') {
+            return true;
+        }
+        if (strncasecmp($expression, 'NOT:', 4) === 0) {
+            $expression = trim(substr($expression, 4));
+        }
+        if ($expression === '') {
             return false;
         }
+        foreach (explode(',', $expression) as $part) {
+            $part = trim($part);
+            if ($part === '' || $this->parseIpCidr($part) === null) {
+                return false;
+            }
+        }
         return true;
+    }
+
+    public function matchIpCidr(string $expression, string $actual): bool
+    {
+        $expression = trim($expression);
+        if ($expression === '') {
+            return true;
+        }
+        $not = false;
+        if (strncasecmp($expression, 'NOT:', 4) === 0) {
+            $not = true;
+            $expression = trim(substr($expression, 4));
+        }
+        $actual = trim($actual);
+        if ($actual === '' || filter_var($actual, FILTER_VALIDATE_IP) === false) {
+            return false;
+        }
+        $matched = false;
+        foreach (explode(',', $expression) as $part) {
+            $part = trim($part);
+            if ($part !== '' && $this->ipInCidr($actual, $part)) {
+                $matched = true;
+                break;
+            }
+        }
+        return $not ? !$matched : $matched;
+    }
+
+    private function parseIpCidr(string $value): ?array
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+        $parts = explode('/', $value);
+        if (count($parts) > 2) {
+            return null;
+        }
+        $ip = trim($parts[0]);
+        if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return null;
+        }
+        $packed = @inet_pton($ip);
+        if ($packed === false) {
+            return null;
+        }
+        $maxBits = strlen($packed) === 4 ? 32 : 128;
+        if (count($parts) === 2) {
+            $prefix = trim($parts[1]);
+            if ($prefix === '' || !ctype_digit($prefix)) {
+                return null;
+            }
+            $prefix = (int) $prefix;
+        } else {
+            $prefix = $maxBits;
+        }
+        if ($prefix < 0 || $prefix > $maxBits) {
+            return null;
+        }
+        return [$packed, $prefix];
+    }
+
+    private function ipInCidr(string $ip, string $cidr): bool
+    {
+        $parsed = $this->parseIpCidr($cidr);
+        if ($parsed === null) {
+            return false;
+        }
+        $target = @inet_pton(trim($ip));
+        if ($target === false) {
+            return false;
+        }
+        [$network, $prefix] = $parsed;
+        if (strlen($target) !== strlen($network)) {
+            return false;
+        }
+        $fullBytes = intdiv($prefix, 8);
+        if ($fullBytes > 0 && substr($target, 0, $fullBytes) !== substr($network, 0, $fullBytes)) {
+            return false;
+        }
+        $remainingBits = $prefix % 8;
+        if ($remainingBits === 0) {
+            return true;
+        }
+        $mask = (0xff << (8 - $remainingBits)) & 0xff;
+        return (ord($target[$fullBytes]) & $mask) === (ord($network[$fullBytes]) & $mask);
     }
 
     public function validateIspExpression(string $expression): bool

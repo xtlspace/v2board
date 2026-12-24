@@ -191,6 +191,7 @@ class ClientController extends Controller
             'region' => (string) ($location['region'] ?? ''),
             'city' => (string) ($location['city'] ?? ''),
             'isp' => (string) ($location['isp'] ?? ''),
+            'ip' => (string) ($subLog->ip ?? ''),
         ];
 
         return (new SubRuleMatcher())->apply($servers, $context);

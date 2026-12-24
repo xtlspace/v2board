@@ -428,6 +428,7 @@ CREATE TABLE `v2_sub_rule` (
                              `ip_region` varchar(128) DEFAULT NULL,
                              `ip_city` varchar(128) DEFAULT NULL,
                              `ip_isp` varchar(128) DEFAULT NULL,
+                             `ip_cidr` varchar(1024) DEFAULT NULL COMMENT '匹配IP/CIDR，多个用逗号分隔',
                              `original_host` varchar(255) DEFAULT NULL,
                              `replace_host` varchar(255) NOT NULL,
                              `replace_port` int(11) DEFAULT NULL,
