@@ -148,6 +148,59 @@
         .form-row .hint { font-size: 11px; color: #999; margin-top: 2px; }
         .form-inline { display: flex; gap: 10px; }
         .form-inline .form-row { flex: 1; }
+        .rule-help-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
+            margin-left: 4px;
+            border-radius: 50%;
+            background: #e6f4ff;
+            color: #1890ff;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1;
+            cursor: pointer;
+            vertical-align: middle;
+            user-select: none;
+            transition: all .15s ease;
+        }
+        .rule-help-icon:hover,
+        .rule-help-icon.active { background: #1890ff; color: #fff; }
+        .rule-help-popover {
+            position: fixed;
+            z-index: 1300;
+            width: 340px;
+            max-width: calc(100vw - 24px);
+            max-height: 70vh;
+            overflow-y: auto;
+            padding: 12px 14px;
+            border: 1px solid #e8ecf2;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+            color: #555;
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 1.75;
+        }
+        .rule-help-popover .rule-help-title {
+            margin-bottom: 6px;
+            color: #333;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .rule-help-popover p { margin: 0 0 6px; }
+        .rule-help-popover ul { margin: 4px 0; padding-left: 18px; }
+        .rule-help-popover li { margin: 2px 0; }
+        .rule-help-popover code {
+            padding: 1px 4px;
+            border-radius: 3px;
+            background: #f5f7fa;
+            color: #c7254e;
+            font-family: monospace;
+        }
 
         .server-host { font-family: monospace; font-size: 12px; color: #1890ff; }
         .arrow { color: #999; margin: 0 6px; }
@@ -827,73 +880,72 @@
             <input type="hidden" id="ruleId">
             <div class="rule-form-error" id="ruleFormError"></div>
             <div class="form-row">
-                <label>备注 <span class="text-muted">*</span></label>
-                <input type="text" id="ruleRemark" placeholder="例如：国内用户走国内入口">
+                <label>备注 <span class="text-muted">*</span> <span class="rule-help-icon" data-help="remark">?</span></label>
+                <input type="text" id="ruleRemark">
             </div>
             <div class="form-row">
-                <label>排序 <span class="text-muted">*</span></label>
+                <label>排序 <span class="text-muted">*</span> <span class="rule-help-icon" data-help="sort">?</span></label>
                 <input type="number" id="ruleSort" value="0" min="0">
             </div>
             <div class="form-row">
-                <label>匹配 User ID <span class="hint">精确匹配，留空=不限制；支持 NOT:5</span></label>
-                <input type="text" id="ruleUserId" placeholder="例如：123 或 NOT:5">
+                <label>匹配 User ID <span class="rule-help-icon" data-help="user_id">?</span></label>
+                <input type="text" id="ruleUserId">
             </div>
             <div class="form-row">
-                <label>匹配 User-Agent <span class="hint">模糊匹配，留空=不限制</span></label>
-                <input type="text" id="ruleUserAgent" placeholder="例如：ClashMeta">
+                <label>匹配 User-Agent <span class="rule-help-icon" data-help="user_agent">?</span></label>
+                <input type="text" id="ruleUserAgent">
             </div>
             <div class="form-inline">
                 <div class="form-row">
-                    <label>匹配 国家 <span class="hint">可输入，支持下拉建议</span></label>
-                    <input type="text" id="ruleCountry" list="ruleCountryOptions" placeholder="例如：中国">
+                    <label>匹配 国家 <span class="rule-help-icon" data-help="country">?</span></label>
+                    <input type="text" id="ruleCountry" list="ruleCountryOptions">
                     <datalist id="ruleCountryOptions"></datalist>
                 </div>
                 <div class="form-row">
-                    <label>匹配 省份 <span class="hint">可输入，中国有下拉建议</span></label>
-                    <input type="text" id="ruleRegion" list="ruleRegionOptions" placeholder="例如：广东">
+                    <label>匹配 省份 <span class="rule-help-icon" data-help="region">?</span></label>
+                    <input type="text" id="ruleRegion" list="ruleRegionOptions">
                     <datalist id="ruleRegionOptions"></datalist>
                 </div>
             </div>
             <div class="form-inline">
                 <div class="form-row">
-                    <label>匹配 城市 <span class="hint">可输入，支持下拉建议</span></label>
-                    <input type="text" id="ruleCity" list="ruleCityOptions" placeholder="例如：深圳">
+                    <label>匹配 城市 <span class="rule-help-icon" data-help="city">?</span></label>
+                    <input type="text" id="ruleCity" list="ruleCityOptions">
                     <datalist id="ruleCityOptions"></datalist>
                 </div>
                 <div class="form-row">
-                    <label>匹配 运营商 <span class="hint">默认模糊，支持 AND / OR</span></label>
-                    <input type="text" id="ruleIsp" list="ruleIspOptions" placeholder="例如：阿里 OR 腾讯 OR 亚马逊">
+                    <label>匹配 运营商 <span class="rule-help-icon" data-help="isp">?</span></label>
+                    <input type="text" id="ruleIsp" list="ruleIspOptions">
                     <datalist id="ruleIspOptions"></datalist>
-                    <div class="hint" style="margin-top:4px">NOT: 取反匹配，FULL: 精确匹配</div>
                 </div>
             </div>
             <div class="form-row">
-                <label>匹配 IP / IP段 <span class="hint">支持单个 IP 或 CIDR，IPv4/IPv6，多个用逗号分隔；可加 NOT: 取反</span></label>
-                <input type="text" id="ruleIpCidr" placeholder="例如：1.2.3.0/24, 2001:db8::/32">
+                <label>匹配 IP / IP段 <span class="rule-help-icon" data-help="ip_cidr">?</span></label>
+                <input type="text" id="ruleIpCidr">
             </div>
             <div class="form-row" id="ruleOriginalHostRow">
-                <label>原 Host <span class="hint">留空=替换所有节点</span></label>
-                <input type="text" id="ruleOriginalHost" placeholder="例如：sg.example.com">
+                <label>原 Host <span class="rule-help-icon" data-help="original_host">?</span></label>
+                <input type="text" id="ruleOriginalHost">
             </div>
             <div id="ruleReplaceFields">
                 <div class="form-row">
-                    <label>替换 Host <span class="text-muted">*</span></label>
-                    <input type="text" id="ruleReplaceHost" placeholder="例如：hk.example.com">
+                    <label>替换 Host <span class="text-muted">*</span> <span class="rule-help-icon" data-help="replace_host">?</span></label>
+                    <input type="text" id="ruleReplaceHost">
                 </div>
                 <div class="form-row">
-                    <label>替换端口 <span class="hint">留空=不替换端口</span></label>
-                    <input type="number" id="ruleReplacePort" placeholder="例如：443" min="1" max="65535">
+                    <label>替换端口 <span class="rule-help-icon" data-help="replace_port">?</span></label>
+                    <input type="number" id="ruleReplacePort" min="1" max="65535">
                 </div>
             </div>
             <div class="form-row">
-                <label>类型</label>
+                <label>类型 <span class="rule-help-icon" data-help="type">?</span></label>
                 <select id="ruleType">
                     <option value="0">替换 Host</option>
                     <option value="1">白名单（跳过替换）</option>
                 </select>
             </div>
             <div class="form-row">
-                <label>状态</label>
+                <label>状态 <span class="rule-help-icon" data-help="enable">?</span></label>
                 <select id="ruleEnable">
                     <option value="1">启用</option>
                     <option value="0">禁用</option>
@@ -2652,6 +2704,133 @@ function resetFilters() {
 // =========== Rules ===========
 var editingRuleId = null;
 var ruleOptions = null;
+var ruleHelpPopover = null;
+var activeRuleHelpIcon = null;
+
+var RULE_HELP_CONTENT = {
+    remark: {
+        title: '备注',
+        html: '<p>必填，用于在规则列表中识别和备注该规则。</p><p>不参与实际匹配。</p>'
+    },
+    sort: {
+        title: '排序',
+        html: '<p>必填，非负整数，数值越小优先级越高。</p><ul><li>同一条规则内所有已填写条件必须同时满足</li><li>每个节点按 sort、ID 顺序匹配，命中第一条规则后不再继续</li><li>白名单规则命中后跳过替换，不再匹配后续规则</li></ul>'
+    },
+    user_id: {
+        title: '匹配 User ID',
+        html: '<p>默认精确匹配用户 ID，留空表示不限制。</p><ul><li>多个条件用英文逗号 <code>,</code> 分隔，表示 OR，例如 <code>123,456</code></li><li>支持数字比较：<code>&gt;</code>、<code>&lt;</code>、<code>&gt;=</code>、<code>&lt;=</code>，例如 <code>&lt;=17545</code></li><li>支持 <code>NOT:</code> 取反，例如 <code>NOT:5</code></li></ul>'
+    },
+    user_agent: {
+        title: '匹配 User-Agent',
+        html: '<p>默认模糊包含匹配，不区分大小写，留空表示不限制。</p><ul><li>多个条件用英文逗号 <code>,</code> 分隔，表示 OR，例如 <code>curl/, Wget/</code></li><li><code>FULL:</code> 表示完整精确匹配，例如 <code>FULL:clash</code></li><li><code>NOT:</code> 表示取反，例如 <code>NOT:curl/</code></li><li>不支持 <code>OR</code> 关键字，多个条件必须使用逗号</li></ul>'
+    },
+    country: {
+        title: '匹配 国家',
+        html: '<p>默认按 IP 定位结果精确匹配国家，留空表示不限制。</p><ul><li>多个值用英文逗号分隔表示 OR，例如 <code>中国,美国</code></li><li>支持 <code>NOT:</code> 取反，例如 <code>NOT:中国</code></li><li>模拟匹配时需要单独填写国家，不会根据 IP 自动推算</li></ul>'
+    },
+    region: {
+        title: '匹配 省份',
+        html: '<p>默认按 IP 定位结果精确匹配省份，留空表示不限制。</p><ul><li>多个值用英文逗号分隔表示 OR，例如 <code>广东,香港</code></li><li>支持 <code>NOT:</code> 取反，例如 <code>NOT:广东</code></li><li>模拟匹配时需要单独填写省份</li></ul>'
+    },
+    city: {
+        title: '匹配 城市',
+        html: '<p>默认按 IP 定位结果精确匹配城市，留空表示不限制。</p><ul><li>多个值用英文逗号分隔表示 OR，例如 <code>深圳,广州</code></li><li>支持 <code>NOT:</code> 取反，例如 <code>NOT:深圳</code></li><li>模拟匹配时需要单独填写城市</li></ul>'
+    },
+    isp: {
+        title: '匹配 运营商',
+        html: '<p>默认模糊包含匹配，不区分大小写，留空表示不限制。</p><ul><li>支持 <code>AND</code>、<code>OR</code> 和括号，<code>AND</code> 优先级高于 <code>OR</code></li><li>示例：<code>阿里 OR 腾讯 OR 亚马逊</code>、<code>(阿里 OR 腾讯) AND NOT:亚马逊</code></li><li><code>NOT:</code> 表示取反匹配</li><li><code>FULL:</code> 表示完整精确匹配，例如 <code>FULL:中国电信</code></li><li>不能使用逗号，多个条件必须使用 <code>OR</code>；<code>FULL:</code> 不能直接作用于括号表达式</li></ul>'
+    },
+    ip_cidr: {
+        title: '匹配 IP / IP段',
+        html: '<p>直接按来源 IP 匹配单个 IP 或 CIDR 网段，留空表示不限制。</p><ul><li>支持 IPv4：<code>1.2.3.4</code>、<code>1.2.3.0/24</code></li><li>支持 IPv6：<code>2001:db8::1</code>、<code>2001:db8::/32</code></li><li>多个条件用英文逗号分隔表示 OR，例如 <code>1.2.3.0/24, 10.0.0.1</code></li><li>支持整体取反：<code>NOT:1.2.3.0/24</code></li><li>不支持 <code>OR</code> 关键字和 <code>FULL:</code></li><li>无效 IP/CIDR 在保存规则时会被拒绝</li><li>该条件与定位条件、运营商条件等共同按 AND 匹配</li></ul>'
+    },
+    original_host: {
+        title: '原 Host',
+        html: '<p>匹配节点原始 Host，留空表示替换所有节点。</p><ul><li>必须是合法域名或 IP，按完全相等匹配</li><li>不支持通配符、逗号 OR、<code>NOT:</code>、<code>FULL:</code></li><li>示例：<code>sg.example.com</code>、<code>1.2.3.4</code></li></ul>'
+    },
+    replace_host: {
+        title: '替换 Host',
+        html: '<p>类型为「替换 Host」时必填，命中规则后节点 Host 会替换为该值。</p><ul><li>必须是合法域名或 IP</li><li>不能带协议、端口和路径</li><li>白名单类型不需要填写</li></ul>'
+    },
+    replace_port: {
+        title: '替换端口',
+        html: '<p>可选，命中规则后替换节点端口。</p><ul><li>必须是 1-65535 的整数</li><li>留空表示保留原端口</li><li>白名单类型不需要填写</li></ul>'
+    },
+    type: {
+        title: '类型',
+        html: '<p>控制规则命中后的行为。</p><ul><li><strong>替换 Host</strong>：命中的节点替换 Host，并按需替换端口</li><li><strong>白名单（跳过替换）</strong>：命中的节点不做替换，并停止继续匹配后续规则</li></ul>'
+    },
+    enable: {
+        title: '状态',
+        html: '<p>控制规则是否参与订阅替换。</p><ul><li><strong>启用</strong>：参与匹配</li><li><strong>禁用</strong>：不参与匹配</li></ul>'
+    }
+};
+
+function closeRuleHelp() {
+    if (ruleHelpPopover && ruleHelpPopover.parentNode) {
+        ruleHelpPopover.parentNode.removeChild(ruleHelpPopover);
+    }
+    if (activeRuleHelpIcon) {
+        activeRuleHelpIcon.classList.remove('active');
+    }
+    ruleHelpPopover = null;
+    activeRuleHelpIcon = null;
+}
+
+function showRuleHelp(icon) {
+    var key = icon.getAttribute('data-help');
+    var content = RULE_HELP_CONTENT[key];
+    if (!content) return;
+    closeRuleHelp();
+    var popover = document.createElement('div');
+    popover.className = 'rule-help-popover';
+    popover.innerHTML = '<div class="rule-help-title">' + content.title + '</div>' + content.html;
+    document.body.appendChild(popover);
+    popover.style.width = Math.min(340, window.innerWidth - 24) + 'px';
+    var rect = icon.getBoundingClientRect();
+    var popRect = popover.getBoundingClientRect();
+    var left = Math.min(rect.left, window.innerWidth - popRect.width - 12);
+    left = Math.max(12, left);
+    var top = rect.bottom + 8;
+    if (top + popRect.height > window.innerHeight - 12) {
+        top = Math.max(12, rect.top - popRect.height - 8);
+    }
+    popover.style.left = left + 'px';
+    popover.style.top = top + 'px';
+    icon.classList.add('active');
+    ruleHelpPopover = popover;
+    activeRuleHelpIcon = icon;
+}
+
+document.addEventListener('click', function(e) {
+    var icon = e.target && e.target.closest ? e.target.closest('.rule-help-icon') : null;
+    if (icon) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (activeRuleHelpIcon === icon) {
+            closeRuleHelp();
+        } else {
+            showRuleHelp(icon);
+        }
+        return;
+    }
+    if (ruleHelpPopover && e.target && e.target.closest && !e.target.closest('.rule-help-popover')) {
+        closeRuleHelp();
+    }
+});
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeRuleHelp();
+    }
+});
+
+window.addEventListener('resize', closeRuleHelp);
+window.addEventListener('scroll', function(e) {
+    if (!ruleHelpPopover) return;
+    if (e.target && ruleHelpPopover.contains(e.target)) return;
+    closeRuleHelp();
+}, true);
 
 function ruleConditionTags(r) {
     var parts = [];
@@ -2783,6 +2962,7 @@ function loadRuleOptions() {
 }
 
 function openRuleModal(rule) {
+    closeRuleHelp();
     editingRuleId = rule ? rule.id : null;
     document.getElementById('ruleModalTitle').textContent = rule ? '编辑规则' : '添加规则';
     document.getElementById('ruleId').value = rule ? rule.id : '';
@@ -2833,6 +3013,7 @@ function openRuleModal(rule) {
 }
 
 function closeRuleModal() {
+    closeRuleHelp();
     document.getElementById('ruleModal').classList.remove('show');
 }
 
