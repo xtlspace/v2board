@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Button, Input, Select, Switch, Space, message, Drawer } from 'antd'
 import { api } from '../api/client'
+import { copyText } from '../utils'
 
 const { TextArea } = Input
 
@@ -1080,6 +1081,20 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
               <a href="https://www.v2ray.com/chapter_02/05_transport.html" target="_blank" rel="noreferrer">
                 参考
               </a>
+              {networkPlaceholder[record.network] && (
+                <>
+                  {' '}
+                  <a
+                    href="javascript:void(0);"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      copyText(networkPlaceholder[record.network])
+                    }}
+                  >
+                    复制示例
+                  </a>
+                </>
+              )}
             </label>
             <TextArea
               rows={18}
@@ -1093,6 +1108,18 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
         {child.type === 'encryption_settings' && renderEncryptionSettings()}
         {child.type === 'padding_scheme' && (
           <div className="form-group">
+            <label>
+              填充方案{' '}
+              <a
+                href="javascript:void(0);"
+                onClick={(e) => {
+                  e.preventDefault()
+                  copyText(paddingPlaceholder)
+                }}
+              >
+                复制示例
+              </a>
+            </label>
             <TextArea
               rows={18}
               value={paddingText}

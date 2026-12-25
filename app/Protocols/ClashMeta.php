@@ -295,10 +295,30 @@ class ClashMeta
                         $array['http-opts']['path'] = $paths;
                     }
                 }
+                $httpHost = null;
+                if (isset($request['headers']) && is_array($request['headers'])) {
+                    foreach ($request['headers'] as $name => $value) {
+                        // Clash http-opts.headers 不支持 Host，使用顶层 servername 承载 HTTP Host。
+                        if (is_string($name) && strcasecmp($name, 'Host') === 0) {
+                            $hostValues = is_array($value) ? $value : [$value];
+                            foreach ($hostValues as $hostValue) {
+                                if (is_scalar($hostValue) && trim((string) $hostValue) !== '') {
+                                    $httpHost = trim((string) $hostValue);
+                                    break 2;
+                                }
+                            }
+                        }
+                    }
+                }
+                if ($httpHost !== null) {
+                    $array['servername'] = $httpHost;
+                }
                 if (isset($request['headers']) && is_array($request['headers'])) {
                     $headers = [];
                     foreach ($request['headers'] as $name => $value) {
-                        if (!is_string($name) || $name === '' || $value === null || strcasecmp($name, 'User-Agent') === 0) {
+                        if (!is_string($name) || $name === '' || $value === null
+                            || strcasecmp($name, 'User-Agent') === 0
+                            || strcasecmp($name, 'Host') === 0) {
                             continue;
                         }
                         if (is_array($value)) {
