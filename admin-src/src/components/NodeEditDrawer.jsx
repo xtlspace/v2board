@@ -25,44 +25,68 @@ const shadowsocksCiphers = [
   '2022-blake3-chacha20-poly1305'
 ]
 
-const networkPlaceholder = {
-  tcp: JSON.stringify(
-    {
-      acceptProxyProtocol: false,
-      header: {
-        type: 'http',
-        request: {
-          path: ['/'],
-          headers: { Host: ['www.baidu.com', 'www.bing.com'] }
-        },
-        response: {}
-      }
-    },
-    null,
-    2
-  ),
-  http: JSON.stringify({ acceptProxyProtocol: false, path: '/', Host: 'xtls.github.io' }, null, 2),
-  ws: JSON.stringify({ acceptProxyProtocol: false, path: '/', headers: { Host: 'xtls.github.io' } }, null, 2),
-  grpc: JSON.stringify({ serviceName: 'GunService' }, null, 2),
-  httpupgrade: JSON.stringify({ acceptProxyProtocol: false, path: '/', host: 'xtls.github.io' }, null, 2),
-  xhttp: JSON.stringify({ path: '/', host: 'xtls.github.io', mode: 'auto', extra: {} }, null, 2)
+function stringifyPlaceholder(value, level = 0) {
+  const pad = '  '.repeat(level)
+  const childPad = '  '.repeat(level + 1)
+  if (Array.isArray(value)) {
+    if (!value.length) return '[]'
+    if (value.every((item) => item === null || typeof item !== 'object')) {
+      return '[' + value.map((item) => JSON.stringify(item)).join(', ') + ']'
+    }
+    return '[\n' + value.map((item) => childPad + stringifyPlaceholder(item, level + 1)).join(',\n') + '\n' + pad + ']'
+  }
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value)
+    if (!keys.length) return '{}'
+    return '{\n' + keys.map((key) => {
+      return childPad + JSON.stringify(key) + ': ' + stringifyPlaceholder(value[key], level + 1)
+    }).join(',\n') + '\n' + pad + '}'
+  }
+  return JSON.stringify(value)
 }
 
-const paddingPlaceholder = JSON.stringify(
-  [
-    'stop=8',
-    '0=30-30',
-    '1=100-400',
-    '2=400-500,c,500-1000,c,500-1000,c,500-1000,c,500-1000',
-    '3=9-9,500-1000',
-    '4=500-1000',
-    '5=500-1000',
-    '6=500-1000',
-    '7=500-1000'
-  ],
-  null,
-  2
-)
+const networkPlaceholder = {
+  tcp: stringifyPlaceholder({
+    acceptProxyProtocol: false,
+    header: {
+      type: 'http',
+      request: {
+        method: 'GET',
+        path: ['/'],
+        headers: {
+          Host: ['www.baidu.com', 'www.bing.com'],
+          Connection: ['keep-alive']
+        }
+      },
+      response: {}
+    }
+  }),
+  http: stringifyPlaceholder({ acceptProxyProtocol: false, path: '/', Host: 'xtls.github.io' }),
+  ws: stringifyPlaceholder({ acceptProxyProtocol: false, path: '/', headers: { Host: 'xtls.github.io' } }),
+  grpc: stringifyPlaceholder({
+    acceptProxyProtocol: false,
+    serviceName: 'GunService',
+    multiMode: false,
+    idle_timeout: 60,
+    health_check_timeout: 20,
+    permit_without_stream: false,
+    initial_windows_size: 0
+  }),
+  httpupgrade: stringifyPlaceholder({ acceptProxyProtocol: false, path: '/', host: 'xtls.github.io' }),
+  xhttp: stringifyPlaceholder({ path: '/', host: 'xtls.github.io', mode: 'auto', extra: {} })
+}
+
+const paddingPlaceholder = stringifyPlaceholder([
+  'stop=8',
+  '0=30-30',
+  '1=100-400',
+  '2=400-500,c,500-1000,c,500-1000,c,500-1000,c,500-1000',
+  '3=9-9,500-1000',
+  '4=500-1000',
+  '5=500-1000',
+  '6=500-1000',
+  '7=500-1000'
+])
 
 const defaultTlsSettings = () => ({
   server_name: '',

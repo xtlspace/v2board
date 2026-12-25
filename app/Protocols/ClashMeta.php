@@ -279,11 +279,43 @@ class ClashMeta
         }
 
         if ($server['network'] === 'tcp') {
-            $tcpSettings = $server['network_settings'];
-            if (isset($tcpSettings['header']['type']) && $tcpSettings['header']['type'] == 'http') {
-                $array['network'] = $tcpSettings['header']['type'];
-                if (isset($tcpSettings['header']['request']['headers']['Host'])) $array['http-opts']['headers']['Host'] = $tcpSettings['header']['request']['headers']['Host'];
-                if (isset($tcpSettings['header']['request']['path'])) $array['http-opts']['path'] = $tcpSettings['header']['request']['path'];
+            $tcpSettings = $server['network_settings'] ?? [];
+            if (($tcpSettings['header']['type'] ?? null) === 'http') {
+                $array['network'] = 'http';
+                $request = $tcpSettings['header']['request'] ?? [];
+                if (!empty($request['method']) && is_string($request['method'])) {
+                    $array['http-opts']['method'] = $request['method'];
+                }
+                if (isset($request['path']) && $request['path'] !== '') {
+                    $paths = is_array($request['path']) ? array_values($request['path']) : [$request['path']];
+                    $paths = array_values(array_filter(array_map('strval', $paths), function ($item) {
+                        return $item !== '';
+                    }));
+                    if (!empty($paths)) {
+                        $array['http-opts']['path'] = $paths;
+                    }
+                }
+                if (isset($request['headers']) && is_array($request['headers'])) {
+                    $headers = [];
+                    foreach ($request['headers'] as $name => $value) {
+                        if (!is_string($name) || $name === '' || $value === null || strcasecmp($name, 'User-Agent') === 0) {
+                            continue;
+                        }
+                        if (is_array($value)) {
+                            $values = array_values(array_filter(array_map('strval', $value), function ($item) {
+                                return $item !== '';
+                            }));
+                            if (!empty($values)) {
+                                $headers[$name] = $values;
+                            }
+                        } elseif (is_scalar($value)) {
+                            $headers[$name] = [(string) $value];
+                        }
+                    }
+                    if (!empty($headers)) {
+                        $array['http-opts']['headers'] = $headers;
+                    }
+                }
             }
         }
 
