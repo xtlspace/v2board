@@ -6,6 +6,7 @@ import {
   EditOutlined,
   CopyOutlined,
   DeleteOutlined,
+  MenuOutlined,
   UserOutlined,
   QuestionCircleOutlined
 } from '@ant-design/icons'
@@ -24,6 +25,11 @@ export default function ServerCustom() {
   const [open, setOpen] = useState(false)
   const [editingNode, setEditingNode] = useState(null)
   const [search, setSearch] = useState('')
+  const [sortMode, setSortMode] = useState(false)
+  const [sortRows, setSortRows] = useState([])
+  const [dragIndex, setDragIndex] = useState(null)
+  const [dropTarget, setDropTarget] = useState(null)
+  const [sortSaving, setSortSaving] = useState(false)
 
   const load = () => {
     setLoading(true)
@@ -41,20 +47,28 @@ export default function ServerCustom() {
     })
   }, [])
 
+  const sorted = useMemo(() => {
+    return rows.slice().sort((a, b) => {
+      const sortCompare = Number(a.sort || 0) - Number(b.sort || 0)
+      return sortCompare !== 0 ? sortCompare : Number(a.id || 0) - Number(b.id || 0)
+    })
+  }, [rows])
+
   const displayRows = useMemo(() => {
-    if (!search) return rows
+    if (!search) return sorted
     const keyword = search.toLowerCase()
-    return rows.filter(
+    return sorted.filter(
       (item) =>
         String(item.name).toLowerCase().includes(keyword) ||
         String(item.host).toLowerCase().includes(keyword) ||
         String(item.id) === keyword ||
         (item.users || []).some((user) => String(user.email).toLowerCase().includes(keyword))
     )
-  }, [rows, search])
+  }, [sorted, search])
 
   const openCreate = () => {
-    setEditingNode({ access_type: 1 })
+    const nextSort = rows.reduce((max, item) => Math.max(max, Number(item.sort || 0)), -1) + 1
+    setEditingNode({ access_type: 1, sort: nextSort })
     setOpen(true)
   }
 
@@ -85,6 +99,76 @@ export default function ServerCustom() {
         load()
       }
     })
+  }
+
+  const enterSort = () => {
+    setSortRows(sorted.map((item) => ({ ...item })))
+    setSearch('')
+    setSortMode(true)
+  }
+
+  const saveSort = () => {
+    const payload = {}
+    sortRows.forEach((item, index) => {
+      payload[item.id] = index
+    })
+    setSortSaving(true)
+    api.post('/server/manage/sort', { v2node: payload }).then((res) => {
+      setSortSaving(false)
+      if (res.code === 200) {
+        message.success('排序已保存')
+        setSortMode(false)
+        load()
+      }
+    })
+  }
+
+  const onDragStart = (index, event) => {
+    setDragIndex(index)
+    setDropTarget(null)
+    const row = event.currentTarget.closest('tr')
+    if (row && event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.setDragImage(row, 20, 20)
+    }
+  }
+
+  const onDragOver = (event, index) => {
+    event.preventDefault()
+    if (dragIndex === null) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const position = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+    setDropTarget((prev) =>
+      prev && prev.index === index && prev.position === position ? prev : { index, position }
+    )
+  }
+
+  const onDrop = (event, index) => {
+    event.preventDefault()
+    if (dragIndex === null) {
+      setDropTarget(null)
+      return
+    }
+    let position = dropTarget && dropTarget.index === index ? dropTarget.position : 'before'
+    const rect = event.currentTarget.getBoundingClientRect()
+    if (!dropTarget || dropTarget.index !== index) {
+      position = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+    }
+    let target = index + (position === 'after' ? 1 : 0)
+    if (dragIndex < target) target -= 1
+    if (target !== dragIndex) {
+      const next = sortRows.slice()
+      const [moved] = next.splice(dragIndex, 1)
+      next.splice(target, 0, moved)
+      setSortRows(next)
+    }
+    setDragIndex(null)
+    setDropTarget(null)
+  }
+
+  const onDragEnd = () => {
+    setDragIndex(null)
+    setDropTarget(null)
   }
 
   const idTag = (row) => {
@@ -233,27 +317,93 @@ export default function ServerCustom() {
     }
   ]
 
+  const sortColumns = [
+    {
+      title: '排序',
+      key: 'sort_handle',
+      width: 100,
+      render: (_, row, index) => (
+        <span
+          className="v2board-drag-handle"
+          draggable
+          onDragStart={(event) => {
+            event.stopPropagation()
+            onDragStart(index, event)
+          }}
+          onDragEnd={onDragEnd}
+        >
+          <MenuOutlined style={{ fontSize: 16 }} />
+        </span>
+      )
+    },
+    {
+      title: '节点ID',
+      dataIndex: 'id',
+      key: 'id',
+      width: 100,
+      render: (_, row) => idTag(row)
+    },
+    {
+      title: '节点',
+      dataIndex: 'name',
+      key: 'name'
+    },
+    {
+      title: '协议',
+      dataIndex: 'protocol',
+      key: 'protocol',
+      width: 120,
+      render: (v, row) => protocolName(v || row.type)
+    }
+  ]
+
   return (
     <div className="block block-bottom">
       <div className="bg-white">
         <div style={{ padding: 15 }}>
           <Space>
-            <Button icon={<PlusOutlined />} onClick={openCreate} />
+            <Button icon={<PlusOutlined />} onClick={openCreate} disabled={sortMode} />
             <Input
               placeholder="搜索节点名称、地址、ID 或授权用户"
               style={{ width: 260 }}
               value={search}
+              disabled={sortMode}
               onChange={(e) => setSearch(e.target.value)}
             />
           </Space>
+          <Button
+            style={{ float: 'right' }}
+            type="primary"
+            loading={sortMode ? sortSaving : false}
+            onClick={sortMode ? saveSort : enterSort}
+          >
+            {sortMode ? '保存排序' : '编辑排序'}
+          </Button>
         </div>
 
         <DataTable
-          dataSource={displayRows}
-          columns={columns}
+          dataSource={sortMode ? sortRows : displayRows}
+          columns={sortMode ? sortColumns : columns}
           loading={loading}
           pagination={false}
-          scroll={{ x: 1100 }}
+          scroll={{ x: 1200 }}
+          rowClassName={(row, index) => {
+            if (!sortMode) return ''
+            let className = 'v2board-sort-row'
+            if (dragIndex === index) className += ' v2board-sort-dragging'
+            if (dropTarget && dropTarget.index === index) {
+              className += dropTarget.position === 'before' ? ' v2board-drop-before' : ' v2board-drop-after'
+            }
+            return className
+          }}
+          onRow={
+            sortMode
+              ? (record, index) => ({
+                  onDragOver: (event) => onDragOver(event, index),
+                  onDrop: (event) => onDrop(event, index)
+                })
+              : undefined
+          }
         />
       </div>
 
@@ -263,7 +413,7 @@ export default function ServerCustom() {
         node={editingNode}
         groups={groups}
         routes={routes}
-        nodes={rows}
+        nodes={sorted}
         onClose={() => setOpen(false)}
         onSaved={load}
       />

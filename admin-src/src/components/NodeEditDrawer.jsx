@@ -303,7 +303,7 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
         listen_ip: record.listen_ip || '0.0.0.0',
         access_type: isCustom ? 1 : 0,
         user_ids: isCustom ? (record.user_ids || []).map(Number) : [],
-        sort: isCustom ? 0 : Number(record.sort || 0),
+        sort: Number(record.sort || 0),
         rate: Number(record.rate || 1),
         group_id: isCustom ? [] : record.group_id,
         route_id: record.route_id && record.route_id.length ? record.route_id : null,

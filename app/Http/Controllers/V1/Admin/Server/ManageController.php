@@ -65,8 +65,12 @@ class ManageController extends Controller
         }
         DB::beginTransaction();
         foreach ($params as $id => $sort) {
+            if (!is_numeric($sort)) {
+                DB::rollBack();
+                abort(500, '排序值错误');
+            }
             $server = ServerV2node::find($id);
-            if (!$server || !$server->update(['sort' => $sort])) {
+            if (!$server || !$server->update(['sort' => (int) $sort])) {
                 DB::rollBack();
                 abort(500, '保存失败');
             }

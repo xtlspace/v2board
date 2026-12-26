@@ -16,7 +16,7 @@ class ServerService
     public function getAvailableV2node(User $user)
     {
         $servers = [];
-        $models = ServerV2node::orderBy('sort', 'ASC')->get()->keyBy('id');
+        $models = ServerV2node::orderBy('sort', 'ASC')->orderBy('id', 'ASC')->get()->keyBy('id');
         $customNodeIds = DB::table('v2_server_v2node_user')
             ->where('user_id', (int) $user->id)
             ->pluck('node_id')
@@ -59,9 +59,13 @@ class ServerService
             }
         }
         usort($custom, function ($a, $b) {
+            $sortCompare = (int) ($a['sort'] ?? 0) <=> (int) ($b['sort'] ?? 0);
+            if ($sortCompare !== 0) {
+                return $sortCompare;
+            }
             return (int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0);
         });
-        // 定制节点不参与排序，固定显示在节点列表最上方。
+        // 定制节点固定显示在节点列表最上方，内部按排序值排列。
         $servers = array_merge($custom, $normal);
         return array_map(function ($server) {
             if (strpos($server['port'], '-')) {
@@ -153,6 +157,7 @@ class ServerService
     public function getAllV2node()
     {
         $servers = ServerV2node::orderBy('sort', 'ASC')
+            ->orderBy('id', 'ASC')
             ->get()
             ->map(function ($node) {
                 return $node->toFlatArray();
@@ -201,7 +206,8 @@ class ServerService
         $servers = $this->getAllV2node();
         $this->mergeData($servers);
         $tmp = array_column($servers, 'sort');
-        array_multisort($tmp, SORT_ASC, $servers);
+        $ids = array_column($servers, 'id');
+        array_multisort($tmp, SORT_ASC, $ids, SORT_ASC, $servers);
         return $servers;
     }
 

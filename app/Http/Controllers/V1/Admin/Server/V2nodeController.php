@@ -54,8 +54,9 @@ class V2nodeController extends Controller
             'dialer_proxy_in' => 'nullable|in:0,1',
             'dialer_proxy_out' => 'nullable|in:0,1',
             'realm_ip' => 'nullable|in:0,1',
-            'sort' => 'nullable'
+            'sort' => 'nullable|integer'
         ]);
+        $isCreate = !$request->input('id');
         $accessType = (int) ($params['access_type'] ?? 0) === 1 ? 1 : 0;
         if (empty($params['bbr_profile'])) {
             $params['bbr_profile'] = 'standard';
@@ -72,7 +73,15 @@ class V2nodeController extends Controller
         if ($accessType === 1) {
             $params['group_id'] = [];
             $params['parent_id'] = null;
-            $params['sort'] = 0;
+            if (!isset($params['sort']) || $params['sort'] === '') {
+                if ($isCreate) {
+                    $params['sort'] = (int) ServerV2node::where('access_type', 1)->max('sort') + 1;
+                } else {
+                    unset($params['sort']);
+                }
+            } else {
+                $params['sort'] = (int) $params['sort'];
+            }
         } elseif (empty($params['group_id'])) {
             abort(500, '请选择权限组');
         } else {
