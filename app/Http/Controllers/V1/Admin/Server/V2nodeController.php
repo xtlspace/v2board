@@ -39,6 +39,8 @@ class V2nodeController extends Controller
             'udp_relay_mode' => 'nullable',
             'zero_rtt_handshake' => 'required|in:0,1',
             'congestion_control' => 'nullable',
+            'bbr_profile' => 'nullable|in:standard,conservative,aggressive',
+            'congestion' => 'nullable|in:bbr,brutal',
             'cipher' => 'nullable',
             'up_mbps' => 'nullable|numeric',
             'down_mbps' => 'nullable|numeric',
@@ -55,6 +57,15 @@ class V2nodeController extends Controller
             'sort' => 'nullable'
         ]);
         $accessType = (int) ($params['access_type'] ?? 0) === 1 ? 1 : 0;
+        if (empty($params['bbr_profile'])) {
+            $params['bbr_profile'] = 'standard';
+        }
+        if (empty($params['congestion'])) {
+            $params['congestion'] = 'bbr';
+        }
+        if ($params['congestion'] === 'brutal' && (float) ($params['up_mbps'] ?? 0) <= 0) {
+            abort(500, 'Brutal 模式必须填写上行带宽');
+        }
         $userIds = array_values(array_unique(array_map('intval', $params['user_ids'] ?? [])));
         unset($params['user_ids']);
         $params['access_type'] = $accessType;
@@ -204,6 +215,60 @@ class V2nodeController extends Controller
             $params['cipher'] = 'aes-128-gcm';
         }
 
+        $protocol = $params['protocol'];
+        $settings = ServerV2node::defaultProtocolSettings($protocol);
+        switch ($protocol) {
+            case 'vless':
+                $settings = [
+                    'flow' => $params['flow'] ?? null,
+                    'network' => $params['network'] ?? 'tcp',
+                    'network_settings' => $params['network_settings'] ?? null,
+                    'encryption' => $params['encryption'] ?? null,
+                    'encryption_settings' => $params['encryption_settings'] ?? null,
+                ];
+                break;
+            case 'tuic':
+                $settings = [
+                    'disable_sni' => (int) ($params['disable_sni'] ?? 0),
+                    'udp_relay_mode' => $params['udp_relay_mode'] ?? 'native',
+                    'zero_rtt_handshake' => (int) ($params['zero_rtt_handshake'] ?? 0),
+                    'congestion_control' => $params['congestion_control'] ?? 'cubic',
+                    'bbr_profile' => $params['bbr_profile'] ?? 'standard',
+                ];
+                break;
+            case 'hysteria2':
+                $settings = [
+                    'up_mbps' => (int) ($params['up_mbps'] ?? 0),
+                    'down_mbps' => (int) ($params['down_mbps'] ?? 0),
+                    'obfs' => $params['obfs'] ?? null,
+                    'obfs_password' => $params['obfs_password'] ?? null,
+                    'congestion' => $params['congestion'] ?? 'bbr',
+                    'bbr_profile' => $params['bbr_profile'] ?? 'standard',
+                ];
+                break;
+            case 'anytls':
+                $settings = [
+                    'network' => $params['network'] ?? 'tcp',
+                    'network_settings' => $params['network_settings'] ?? null,
+                    'padding_scheme' => $params['padding_scheme'] ?? null,
+                ];
+                break;
+            case 'shadowsocks':
+                $settings = [
+                    'cipher' => $params['cipher'] ?? 'aes-128-gcm',
+                    'network' => $params['network'] ?? 'tcp',
+                    'network_settings' => $params['network_settings'] ?? null,
+                ];
+                break;
+        }
+        foreach (ServerV2node::LEGACY_PROTOCOL_COLUMNS as $legacyColumn) {
+            unset($params[$legacyColumn]);
+        }
+        foreach (ServerV2node::PROTOCOL_SETTINGS_COLUMNS as $settingsColumn) {
+            $params[$settingsColumn] = null;
+        }
+        $params[ServerV2node::PROTOCOL_SETTINGS_COLUMNS[$protocol]] = $settings;
+
         if ($request->input('id')) {
             $server = ServerV2node::find($request->input('id'));
             if (!$server) {
@@ -340,6 +405,9 @@ class V2nodeController extends Controller
         }
         $data = $server->toArray();
         unset($data['id']);
+        foreach (ServerV2node::LEGACY_PROTOCOL_COLUMNS as $legacyColumn) {
+            unset($data[$legacyColumn]);
+        }
         $data['show'] = 0;
         $data['realm_ip'] = 0;
         if (!ServerV2node::create($data)) {

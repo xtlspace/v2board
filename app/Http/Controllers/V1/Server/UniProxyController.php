@@ -46,7 +46,7 @@ class UniProxyController extends Controller
     public function user(Request $request)
     {
         ini_set('memory_limit', -1);
-        Cache::put(CacheKey::get('SERVER_' . strtoupper($this->nodeType) . '_LAST_CHECK_AT', $this->nodeInfo->id), time(), 3600);
+        Cache::put(CacheKey::get('SERVER_' . strtoupper($this->nodeType) . '_LAST_CHECK_AT', $this->nodeInfo['id'] ?? null), time(), 3600);
         $users = $this->serverService->getAvailableUsersForNode($this->nodeInfo)
             ->map(function ($user) {
                 return array_filter($user->toArray(), function ($v) {
@@ -87,10 +87,10 @@ class UniProxyController extends Controller
                 'error' => 'Invalid traffic data'
             ], 400);
         }
-        Cache::put(CacheKey::get('SERVER_' . strtoupper($this->nodeType) . '_ONLINE_USER', $this->nodeInfo->id), count($data), 3600);
-        Cache::put(CacheKey::get('SERVER_' . strtoupper($this->nodeType) . '_LAST_PUSH_AT', $this->nodeInfo->id), time(), 3600);
+        Cache::put(CacheKey::get('SERVER_' . strtoupper($this->nodeType) . '_ONLINE_USER', $this->nodeInfo['id'] ?? null), count($data), 3600);
+        Cache::put(CacheKey::get('SERVER_' . strtoupper($this->nodeType) . '_LAST_PUSH_AT', $this->nodeInfo['id'] ?? null), time(), 3600);
         $userService = new UserService();
-        $userService->trafficFetch($this->nodeInfo->toArray(), $this->nodeType, $data);
+        $userService->trafficFetch($this->nodeInfo, $this->nodeType, $data);
 
         return response([
             'data' => true
@@ -251,7 +251,7 @@ class UniProxyController extends Controller
         try {
             (new UserDistributionService())->record(
                 $recordData,
-                (int) $this->nodeInfo->id,
+                (int) ($this->nodeInfo['id'] ?? 0),
                 $this->nodeIpNodeIdMap()
             );
         } catch (\Throwable $e) {
@@ -271,7 +271,7 @@ class UniProxyController extends Controller
         $remote = (string) $request->server('REMOTE_ADDR', '');
         $canonical = IpNormalizer::canonical($remote);
         if ($canonical !== null) {
-            $this->nodeIpRegistry()->report((int) $this->nodeInfo->id, [$canonical]);
+            $this->nodeIpRegistry()->report((int) ($this->nodeInfo['id'] ?? 0), [$canonical]);
         }
     }
 
@@ -313,77 +313,85 @@ class UniProxyController extends Controller
     // 后端获取配置
     public function config(Request $request)
     {
+        $node = $this->nodeInfo;
         switch ($this->nodeType) {
             case 'shadowsocks':
                 $response = [
-                    'server_port' => $this->nodeInfo->server_port,
-                    'cipher' => $this->nodeInfo->cipher,
-                    'obfs' => $this->nodeInfo->obfs,
-                    'obfs_settings' => $this->nodeInfo->obfs_settings
+                    'server_port' => $node['server_port'] ?? null,
+                    'cipher' => $node['cipher'] ?? null,
+                    'obfs' => $node['obfs'] ?? null,
+                    'obfs_settings' => $node['obfs_settings'] ?? null
                 ];
 
-                if ($this->nodeInfo->cipher === '2022-blake3-aes-128-gcm') {
-                    $response['server_key'] = Helper::getServerKey($this->nodeInfo->created_at, 16);
+                if (($node['cipher'] ?? null) === '2022-blake3-aes-128-gcm') {
+                    $response['server_key'] = Helper::getServerKey($node['created_at'] ?? 0, 16);
                 }
-                if ($this->nodeInfo->cipher === '2022-blake3-aes-256-gcm') {
-                    $response['server_key'] = Helper::getServerKey($this->nodeInfo->created_at, 32);
+                if (($node['cipher'] ?? null) === '2022-blake3-aes-256-gcm') {
+                    $response['server_key'] = Helper::getServerKey($node['created_at'] ?? 0, 32);
                 }
                 break;
             case 'vless':
                 $response = [
-                    'server_port' => $this->nodeInfo->server_port,
-                    'network' => $this->nodeInfo->network,
-                    'networkSettings' => $this->nodeInfo->network_settings,
-                    'tls' => $this->nodeInfo->tls,
-                    'flow' => $this->nodeInfo->flow,
-                    'tls_settings' => $this->nodeInfo->tls_settings,
-                    'encryption' => $this->nodeInfo->encryption,
-                    'encryption_settings' => $this->nodeInfo->encryption_settings
+                    'server_port' => $node['server_port'] ?? null,
+                    'network' => $node['network'] ?? 'tcp',
+                    'networkSettings' => $node['network_settings'] ?? null,
+                    'tls' => $node['tls'] ?? null,
+                    'flow' => $node['flow'] ?? null,
+                    'tls_settings' => $node['tls_settings'] ?? null,
+                    'encryption' => $node['encryption'] ?? null,
+                    'encryption_settings' => $node['encryption_settings'] ?? null
                 ];
                 break;
             case 'tuic':
                 $response = [
-                    'server_port' => $this->nodeInfo->server_port,
-                    'server_name' => $this->nodeInfo->server_name,
-                    'congestion_control' => $this->nodeInfo->congestion_control,
-                    'zero_rtt_handshake' => $this->nodeInfo->zero_rtt_handshake ? true : false,
+                    'server_port' => $node['server_port'] ?? null,
+                    'server_name' => $node['server_name'] ?? null,
+                    'congestion_control' => $node['congestion_control'] ?? null,
+                    'bbr_profile' => ($node['bbr_profile'] ?? null) ?: 'standard',
+                    'zero_rtt_handshake' => !empty($node['zero_rtt_handshake']),
                 ];
                 break;
             case 'hysteria':
+                $version = $node['version'] ?? null;
                 $response = [
-                    'version' => $this->nodeInfo->version,
-                    'host' => $this->nodeInfo->host,
-                    'server_port' => $this->nodeInfo->server_port,
-                    'server_name' => $this->nodeInfo->server_name,
-                    'up_mbps' => $this->nodeInfo->up_mbps,
-                    'down_mbps' => $this->nodeInfo->down_mbps
+                    'version' => $version,
+                    'host' => $node['host'] ?? null,
+                    'server_port' => $node['server_port'] ?? null,
+                    'server_name' => $node['server_name'] ?? null,
+                    'up_mbps' => $node['up_mbps'] ?? 0,
+                    'down_mbps' => $node['down_mbps'] ?? 0
                 ];
-                if ($this->nodeInfo->version == 1) {
-                    $response['obfs'] = $this->nodeInfo->obfs_password ?? null;
-                } elseif ($this->nodeInfo->version == 2) {
-                    if ($this->nodeInfo->up_mbps == 0 && $this->nodeInfo->down_mbps == 0) {
+                if ($version == 1) {
+                    $response['obfs'] = $node['obfs_password'] ?? null;
+                } elseif ($version == 2) {
+                    if (($node['up_mbps'] ?? 0) == 0 && ($node['down_mbps'] ?? 0) == 0) {
                         $response['ignore_client_bandwidth'] = true;
                     } else {
                         $response['ignore_client_bandwidth'] = false;
                     }
-                    $response['obfs'] = $this->nodeInfo->obfs ?? null;
-                    $response['obfs-password'] = $this->nodeInfo->obfs_password ?? null;
+                    $response['obfs'] = $node['obfs'] ?? null;
+                    $response['obfs-password'] = $node['obfs_password'] ?? null;
+                    $response['bbr_profile'] = ($node['bbr_profile'] ?? null) ?: 'standard';
+                    $response['congestion'] = ($node['congestion'] ?? null) ?: 'bbr';
                 }
                 break;
             case 'anytls':
                 $response = [
-                    'server_port' => $this->nodeInfo->server_port,
-                    'server_name' => $this->nodeInfo->server_name,
-                    'padding_scheme' => $this->nodeInfo->padding_scheme
+                    'server_port' => $node['server_port'] ?? null,
+                    'server_name' => $node['server_name'] ?? null,
+                    'padding_scheme' => $node['padding_scheme'] ?? null
                 ];
+                break;
+            default:
+                $response = [];
                 break;
         }
         $response['base_config'] = [
             'push_interval' => (int)config('v2board.server_push_interval', 60),
             'pull_interval' => (int)config('v2board.server_pull_interval', 60)
         ];
-        if ($this->nodeInfo['route_id']) {
-            $response['routes'] = $this->serverService->getRoutes($this->nodeInfo['route_id']);
+        if (!empty($node['route_id'])) {
+            $response['routes'] = $this->serverService->getRoutes($node['route_id']);
         }
         $eTag = sha1(json_encode($response));
         if (strpos((string) $request->header('If-None-Match'), $eTag) !== false) {

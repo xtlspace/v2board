@@ -16,39 +16,32 @@ class ServerService
     public function getAvailableV2node(User $user)
     {
         $servers = [];
-        $model = ServerV2node::orderBy('sort', 'ASC');
-        $v2node = $model->get()->keyBy('id');
+        $models = ServerV2node::orderBy('sort', 'ASC')->get()->keyBy('id');
         $customNodeIds = DB::table('v2_server_v2node_user')
             ->where('user_id', (int) $user->id)
             ->pluck('node_id')
             ->flip();
-        foreach ($v2node as $key => $v) {
-            if (!$v['show']) continue;
-            $v2node[$key]['type'] = 'v2node';
-            $v2node[$key]['last_check_at'] = Cache::get(CacheKey::get('SERVER_V2NODE_LAST_CHECK_AT', $v['id']));
-            if ((int) ($v['access_type'] ?? 0) === 1) {
-                if (!isset($customNodeIds[$v['id']])) continue;
-            } elseif (!in_array($user->group_id, $v['group_id'] ?: [])) {
+        foreach ($models as $key => $model) {
+            if (!$model->show) continue;
+            if ((int) ($model->access_type ?? 0) === 1) {
+                if (!isset($customNodeIds[$model->id])) continue;
+            } elseif (!in_array($user->group_id, $model->group_id ?: [])) {
                 continue;
             }
-            if (isset($v2node[$v['parent_id']])) {
-                $v2node[$key]['last_check_at'] = Cache::get(CacheKey::get('SERVER_V2NODE_LAST_CHECK_AT', $v['parent_id']));
-                $v2node[$key]['created_at'] = $v2node[$v['parent_id']]['created_at'];
+            $data = $model->toFlatArray();
+            $data['type'] = 'v2node';
+            $data['last_check_at'] = Cache::get(CacheKey::get('SERVER_V2NODE_LAST_CHECK_AT', $model->id));
+            if (isset($models[$model->parent_id])) {
+                $data['last_check_at'] = Cache::get(CacheKey::get('SERVER_V2NODE_LAST_CHECK_AT', $model->parent_id));
+                $data['created_at'] = $models[$model->parent_id]->created_at;
             }
-            if (isset($v2node[$key]['tls_settings'])) {
-                $v2node[$key]['tls_settings'] = array_diff_key(
-                    $v2node[$key]['tls_settings'],
-                    array_flip(array_filter(['private_key', 'ech_key'], function($k) use ($v2node, $key) {
-                        return isset($v2node[$key]['tls_settings'][$k]);
-                    }))
-                );
+            if (isset($data['tls_settings']) && is_array($data['tls_settings'])) {
+                unset($data['tls_settings']['private_key'], $data['tls_settings']['ech_key']);
             }
-            if (isset($v2node[$key]['encryption_settings'])) {
-                if (isset($v2node[$key]['encryption_settings']['private_key'])) {
-                    $v2node[$key]['encryption_settings'] = array_diff_key($v2node[$key]['encryption_settings'], array('private_key' => ''));
-                }
+            if (isset($data['encryption_settings']) && is_array($data['encryption_settings'])) {
+                unset($data['encryption_settings']['private_key']);
             }
-            $servers[] = $v2node[$key]->toArray();
+            $servers[] = $data;
         }
         return $servers;
     }
@@ -91,9 +84,12 @@ class ServerService
 
     public function getAvailableUsersForNode($node)
     {
-        if ((int) ($node->access_type ?? 0) === 1) {
+        $accessType = is_array($node) ? (int) ($node['access_type'] ?? 0) : (int) ($node->access_type ?? 0);
+        $nodeId = is_array($node) ? (int) ($node['id'] ?? 0) : (int) ($node->id ?? 0);
+        $groupId = is_array($node) ? ($node['group_id'] ?? []) : ($node->group_id ?? []);
+        if ($accessType === 1) {
             $userIds = DB::table('v2_server_v2node_user')
-                ->where('node_id', (int) $node->id)
+                ->where('node_id', $nodeId)
                 ->pluck('user_id');
             if ($userIds->isEmpty()) {
                 return collect();
@@ -102,7 +98,7 @@ class ServerService
                 ->whereIn('id', $userIds)
                 ->get();
         }
-        return $this->getAvailableUsers($node->group_id);
+        return $this->getAvailableUsers($groupId);
     }
 
     private function availableUsersQuery()
@@ -158,6 +154,9 @@ class ServerService
     {
         $servers = ServerV2node::orderBy('sort', 'ASC')
             ->get()
+            ->map(function ($node) {
+                return $node->toFlatArray();
+            })
             ->toArray();
         foreach ($servers as $k => $v) {
             $servers[$k]['type'] = 'v2node';
@@ -226,6 +225,7 @@ class ServerService
         if ($serverType !== 'v2node') {
             return false;
         }
-        return ServerV2node::find($serverId);
+        $node = ServerV2node::find($serverId);
+        return $node ? $node->toFlatArray() : false;
     }
 }

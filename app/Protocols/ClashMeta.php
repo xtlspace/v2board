@@ -409,6 +409,9 @@ class ClashMeta
             'udp-relay-mode' => $server['udp_relay_mode'] ?? 'native',
             'congestion-controller' => $server['congestion_control'] ?? 'cubic',
         ];
+        if (($server['congestion_control'] ?? 'cubic') === 'bbr' && !empty($server['bbr_profile'])) {
+            $array['bbr-profile'] = $server['bbr_profile'];
+        }
         $tlsSettings = $server['tls_settings'] ?? [];
         $array['skip-cert-verify'] = ($server['insecure'] ?? ($tlsSettings['allow_insecure'] ?? 0)) == 1 ? true : false;
         $array['sni'] = $server['server_name'] ?? ($tlsSettings['server_name'] ?? '');
@@ -512,6 +515,9 @@ class ClashMeta
         if (isset($server['obfs'])){
             $array['obfs'] = $server['obfs'];
             $array['obfs-password'] = $server['obfs_password'];
+        }
+        if (($server['congestion'] ?? 'bbr') !== 'brutal' && !empty($server['bbr_profile'])) {
+            $array['bbr-profile'] = $server['bbr_profile'];
         }
         return $array;
     }

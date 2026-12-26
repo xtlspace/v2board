@@ -859,3 +859,107 @@ SET @add_sub_rule_ip_cidr_sql = IF(
 PREPARE add_sub_rule_ip_cidr_stmt FROM @add_sub_rule_ip_cidr_sql;
 EXECUTE add_sub_rule_ip_cidr_stmt;
 DEALLOCATE PREPARE add_sub_rule_ip_cidr_stmt;
+
+-- 节点 BBR 配置（Hysteria2 / TUIC）
+SET @has_v2node_bbr_profile = (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'v2_server_v2node'
+    AND column_name = 'bbr_profile'
+);
+SET @add_v2node_bbr_profile_sql = IF(
+  @has_v2node_bbr_profile = 0,
+  'ALTER TABLE `v2_server_v2node` ADD COLUMN `bbr_profile` varchar(32) NOT NULL DEFAULT ''standard'' COMMENT ''BBR配置'' AFTER `congestion_control`',
+  'SELECT 1'
+);
+PREPARE add_v2node_bbr_profile_stmt FROM @add_v2node_bbr_profile_sql;
+EXECUTE add_v2node_bbr_profile_stmt;
+DEALLOCATE PREPARE add_v2node_bbr_profile_stmt;
+
+-- 节点 Hysteria2 拥塞控制
+SET @has_v2node_congestion = (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'v2_server_v2node'
+    AND column_name = 'congestion'
+);
+SET @add_v2node_congestion_sql = IF(
+  @has_v2node_congestion = 0,
+  'ALTER TABLE `v2_server_v2node` ADD COLUMN `congestion` varchar(32) NOT NULL DEFAULT ''bbr'' COMMENT ''hysteria2拥塞控制'' AFTER `bbr_profile`',
+  'SELECT 1'
+);
+PREPARE add_v2node_congestion_stmt FROM @add_v2node_congestion_sql;
+EXECUTE add_v2node_congestion_stmt;
+DEALLOCATE PREPARE add_v2node_congestion_stmt;
+UPDATE `v2_server_v2node`
+SET `congestion` = IF((`up_mbps` > 0 OR `down_mbps` > 0), 'brutal', 'bbr')
+WHERE `protocol` = 'hysteria2' AND @has_v2node_congestion = 0;
+
+-- v2_server_v2node 协议配置合并为 JSON 字段（旧字段保留，不做读取回退）
+SET @has_v2node_json_settings = (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'v2_server_v2node'
+    AND column_name = 'vless_settings'
+);
+SET @add_v2node_json_settings_sql = IF(
+  @has_v2node_json_settings = 0,
+  'ALTER TABLE `v2_server_v2node` ADD COLUMN `vless_settings` json DEFAULT NULL COMMENT ''VLESS协议配置JSON'', ADD COLUMN `tuic_settings` json DEFAULT NULL COMMENT ''TUIC协议配置JSON'', ADD COLUMN `hysteria2_settings` json DEFAULT NULL COMMENT ''Hysteria2协议配置JSON'', ADD COLUMN `anytls_settings` json DEFAULT NULL COMMENT ''AnyTLS协议配置JSON'', ADD COLUMN `shadowsocks_settings` json DEFAULT NULL COMMENT ''Shadowsocks协议配置JSON''',
+  'SELECT 1'
+);
+PREPARE add_v2node_json_settings_stmt FROM @add_v2node_json_settings_sql;
+EXECUTE add_v2node_json_settings_stmt;
+DEALLOCATE PREPARE add_v2node_json_settings_stmt;
+
+-- 旧协议字段保留但不再写入，允许新节点只写 JSON 字段
+ALTER TABLE `v2_server_v2node`
+  MODIFY COLUMN `network` varchar(11) NULL DEFAULT NULL COMMENT '传输类型(旧字段)',
+  MODIFY COLUMN `up_mbps` int(11) NULL DEFAULT NULL COMMENT 'hysteria上行带宽(旧字段)',
+  MODIFY COLUMN `down_mbps` int(11) NULL DEFAULT NULL COMMENT 'hysteria下行带宽(旧字段)';
+
+UPDATE `v2_server_v2node`
+SET `vless_settings` = JSON_OBJECT(
+  'flow', `flow`,
+  'network', COALESCE(`network`, 'tcp'),
+  'network_settings', IF(`network_settings` IS NOT NULL AND JSON_VALID(`network_settings`), CAST(`network_settings` AS JSON), CAST('null' AS JSON)),
+  'encryption', `encryption`,
+  'encryption_settings', IF(`encryption_settings` IS NOT NULL AND JSON_VALID(`encryption_settings`), CAST(`encryption_settings` AS JSON), CAST('null' AS JSON))
+)
+WHERE `protocol` = 'vless' AND `vless_settings` IS NULL;
+
+UPDATE `v2_server_v2node`
+SET `tuic_settings` = JSON_OBJECT(
+  'disable_sni', COALESCE(`disable_sni`, 0),
+  'udp_relay_mode', COALESCE(`udp_relay_mode`, 'native'),
+  'zero_rtt_handshake', COALESCE(`zero_rtt_handshake`, 0),
+  'congestion_control', COALESCE(`congestion_control`, 'cubic'),
+  'bbr_profile', COALESCE(`bbr_profile`, 'standard')
+)
+WHERE `protocol` = 'tuic' AND `tuic_settings` IS NULL;
+
+UPDATE `v2_server_v2node`
+SET `hysteria2_settings` = JSON_OBJECT(
+  'up_mbps', COALESCE(`up_mbps`, 0),
+  'down_mbps', COALESCE(`down_mbps`, 0),
+  'obfs', `obfs`,
+  'obfs_password', `obfs_password`,
+  'congestion', COALESCE(`congestion`, 'bbr'),
+  'bbr_profile', COALESCE(`bbr_profile`, 'standard')
+)
+WHERE `protocol` = 'hysteria2' AND `hysteria2_settings` IS NULL;
+
+UPDATE `v2_server_v2node`
+SET `anytls_settings` = JSON_OBJECT(
+  'network', COALESCE(`network`, 'tcp'),
+  'network_settings', IF(`network_settings` IS NOT NULL AND JSON_VALID(`network_settings`), CAST(`network_settings` AS JSON), CAST('null' AS JSON)),
+  'padding_scheme', IF(`padding_scheme` IS NOT NULL AND JSON_VALID(`padding_scheme`), CAST(`padding_scheme` AS JSON), CAST('null' AS JSON))
+)
+WHERE `protocol` = 'anytls' AND `anytls_settings` IS NULL;
+
+UPDATE `v2_server_v2node`
+SET `shadowsocks_settings` = JSON_OBJECT(
+  'cipher', COALESCE(`cipher`, 'aes-128-gcm'),
+  'network', COALESCE(`network`, 'tcp'),
+  'network_settings', IF(`network_settings` IS NOT NULL AND JSON_VALID(`network_settings`), CAST(`network_settings` AS JSON), CAST('null' AS JSON))
+)
+WHERE `protocol` = 'shadowsocks' AND `shadowsocks_settings` IS NULL;

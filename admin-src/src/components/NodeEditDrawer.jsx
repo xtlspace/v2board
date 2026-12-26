@@ -16,6 +16,12 @@ const protocolMeta = {
 
 const protocolOptions = ['anytls', 'hysteria2', 'shadowsocks', 'tuic', 'vless']
 
+const bbrProfileOptions = [
+  { value: 'standard', label: 'standard' },
+  { value: 'conservative', label: 'conservative（保守）' },
+  { value: 'aggressive', label: 'aggressive（激进）' }
+]
+
 const shadowsocksCiphers = [
   'aes-128-gcm',
   'aes-256-gcm',
@@ -134,6 +140,8 @@ const emptyNode = () => ({
   zero_rtt_handshake: 0,
   udp_relay_mode: 'native',
   congestion_control: 'cubic',
+  bbr_profile: 'standard',
+  congestion: 'bbr',
   sort: 0,
   install_command: ''
 })
@@ -282,6 +290,10 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
       }
     } else if (!record.group_id.length) {
       message.warning('请选择权限组')
+      return
+    }
+    if (record.protocol === 'hysteria2' && (record.congestion || 'bbr') === 'brutal' && !(Number(record.up_mbps) > 0)) {
+      message.warning('Brutal 模式必须填写上行带宽')
       return
     }
     let params
@@ -894,6 +906,21 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
 
         {isHysteria2 && (
           <div className="form-group">
+            <label>拥塞控制 congestion</label>
+            <Select
+              value={record.congestion || 'bbr'}
+              style={{ width: '100%' }}
+              onChange={(value) => setField('congestion', value)}
+              options={[
+                { value: 'bbr', label: 'BBR' },
+                { value: 'brutal', label: 'Brutal' }
+              ]}
+            />
+          </div>
+        )}
+
+        {isHysteria2 && (record.congestion || 'bbr') === 'brutal' && (
+          <div className="form-group">
             <label>上行带宽</label>
             <Input
               addonAfter="Mbps"
@@ -904,7 +931,7 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
           </div>
         )}
 
-        {isHysteria2 && (
+        {isHysteria2 && (record.congestion || 'bbr') === 'brutal' && (
           <div className="form-group">
             <label>下行带宽</label>
             <Input
@@ -912,6 +939,18 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
               placeholder="服务端接收带宽,留空或填0使用BBR"
               value={record.down_mbps}
               onChange={(e) => setField('down_mbps', e.target.value)}
+            />
+          </div>
+        )}
+
+        {isHysteria2 && (record.congestion || 'bbr') !== 'brutal' && (
+          <div className="form-group">
+            <label>BBR配置 bbr-profile</label>
+            <Select
+              value={record.bbr_profile || 'standard'}
+              style={{ width: '100%' }}
+              onChange={(value) => setField('bbr_profile', value)}
+              options={bbrProfileOptions}
             />
           </div>
         )}
@@ -972,6 +1011,18 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
                 ]}
               />
             </div>
+          </div>
+        )}
+
+        {isTuic && record.congestion_control === 'bbr' && (
+          <div className="form-group">
+            <label>BBR配置 bbr-profile</label>
+            <Select
+              value={record.bbr_profile || 'standard'}
+              style={{ width: '100%' }}
+              onChange={(value) => setField('bbr_profile', value)}
+              options={bbrProfileOptions}
+            />
           </div>
         )}
 

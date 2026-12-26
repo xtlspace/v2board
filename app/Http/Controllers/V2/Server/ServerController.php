@@ -52,37 +52,43 @@ class ServerController extends Controller
     // 后端获取配置
     public function config(Request $request)
     {
+        $node = $this->nodeInfo;
+        $upMbps = (int) ($node['up_mbps'] ?? 0);
+        $downMbps = (int) ($node['down_mbps'] ?? 0);
+        $cipher = $node['cipher'] ?? null;
         $response = [
-            'listen_ip' => $this->nodeInfo->listen_ip,
-            'server_port' => $this->nodeInfo->server_port,
-            'network' => $this->nodeInfo->network,
-            'network_settings' => $this->nodeInfo->network_settings,
-            'protocol' => $this->nodeInfo->protocol,
-            'tls' => $this->nodeInfo->tls,
-            'tls_settings' => $this->nodeInfo->tls_settings,
-            'encryption' => $this->nodeInfo->encryption,
-            'encryption_settings' => $this->nodeInfo->encryption_settings,
-            'flow' => $this->nodeInfo->flow,
-            'cipher' => $this->nodeInfo->cipher,
-            'congestion_control' => $this->nodeInfo->congestion_control,
-            'zero_rtt_handshake' => $this->nodeInfo->zero_rtt_handshake ? true : false,
-            'up_mbps' => $this->nodeInfo->up_mbps,
-            'down_mbps' => $this->nodeInfo->down_mbps,
-            'speed_limit' => (int)$this->nodeInfo->speed_limit,
-            'obfs' => $this->nodeInfo->obfs,
-            'obfs_password' => $this->nodeInfo->obfs_password,
-            'padding_scheme' => $this->nodeInfo->padding_scheme
+            'listen_ip' => $node['listen_ip'] ?? null,
+            'server_port' => $node['server_port'] ?? null,
+            'network' => $node['network'] ?? 'tcp',
+            'network_settings' => $node['network_settings'] ?? null,
+            'protocol' => $node['protocol'] ?? null,
+            'tls' => $node['tls'] ?? null,
+            'tls_settings' => $node['tls_settings'] ?? null,
+            'encryption' => $node['encryption'] ?? null,
+            'encryption_settings' => $node['encryption_settings'] ?? null,
+            'flow' => $node['flow'] ?? null,
+            'cipher' => $cipher,
+            'congestion_control' => $node['congestion_control'] ?? null,
+            'bbr_profile' => $node['bbr_profile'] ?? null,
+            'congestion' => $node['congestion'] ?? 'bbr',
+            'zero_rtt_handshake' => !empty($node['zero_rtt_handshake']),
+            'up_mbps' => $upMbps,
+            'down_mbps' => $downMbps,
+            'speed_limit' => (int) ($node['speed_limit'] ?? 0),
+            'obfs' => $node['obfs'] ?? null,
+            'obfs_password' => $node['obfs_password'] ?? null,
+            'padding_scheme' => $node['padding_scheme'] ?? null
         ];
 
-        if ($this->nodeInfo->cipher === '2022-blake3-aes-128-gcm') {
-            $response['server_key'] = Helper::getServerKey($this->nodeInfo->created_at, 16);
+        if ($cipher === '2022-blake3-aes-128-gcm') {
+            $response['server_key'] = Helper::getServerKey($node['created_at'], 16);
         }
 
-        if ($this->nodeInfo->cipher === '2022-blake3-aes-256-gcm') {
-            $response['server_key'] = Helper::getServerKey($this->nodeInfo->created_at, 32);
+        if ($cipher === '2022-blake3-aes-256-gcm') {
+            $response['server_key'] = Helper::getServerKey($node['created_at'], 32);
         }
 
-        if ($this->nodeInfo->up_mbps == 0 && $this->nodeInfo->down_mbps == 0) {
+        if ($upMbps === 0 && $downMbps === 0) {
             $response['ignore_client_bandwidth'] = true;
         } else {
             $response['ignore_client_bandwidth'] = false;
@@ -95,8 +101,8 @@ class ServerController extends Controller
             'device_online_min_traffic' => (int)config('v2board.server_device_online_min_traffic', 0)
         ];
 
-        if ($this->nodeInfo['route_id']) {
-            $response['routes'] = $this->serverService->getRoutes($this->nodeInfo['route_id']);
+        if (!empty($node['route_id'])) {
+            $response['routes'] = $this->serverService->getRoutes($node['route_id']);
         }
 
         $rsp = json_encode($response);

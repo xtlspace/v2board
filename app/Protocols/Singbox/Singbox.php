@@ -381,6 +381,9 @@ class Singbox
             $array['obfs']['type'] = $server['obfs'];
             $array['obfs']['password'] = $server['obfs_password'];
         }
+        if (($server['congestion'] ?? 'bbr') !== 'brutal' && !empty($server['bbr_profile'])) {
+            $array['bbr_profile'] = $server['bbr_profile'];
+        }
         return $array;
     }
 }
