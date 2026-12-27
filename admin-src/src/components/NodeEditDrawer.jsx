@@ -767,7 +767,6 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
         </div>
 
         <div className="form-group">
-          <label>PROXY Protocol</label>
           <div>
             <input
               type="checkbox"
@@ -775,9 +774,6 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
               onChange={(e) => setField('accept_proxy_protocol', e.target.checked ? 1 : 0)}
             />{' '}
             接受 PROXY Protocol v2
-          </div>
-          <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>
-            开启后节点会从 PROXY protocol v2 头中获取真实源地址，适用于前置代理转发场景
           </div>
         </div>
 
