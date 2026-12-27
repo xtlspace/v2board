@@ -62,8 +62,8 @@ export default function Dashboard() {
     })
     return {
       tooltip: { trigger: 'axis' },
-      legend: { data: types, left: '0', z: 4 },
-      grid: { left: '1%', right: '1%', bottom: '3%', containLabel: true },
+      legend: { data: types, left: 0, right: 0, bottom: 0, type: 'scroll', z: 4 },
+      grid: { left: '1%', right: '1%', top: 20, bottom: 36, containLabel: true },
       xAxis: { type: 'category', boundaryGap: false, data: dates },
       yAxis: { type: 'value' },
       series
