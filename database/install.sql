@@ -259,6 +259,7 @@ CREATE TABLE `v2_server_v2node` (
                                     `parent_id` int(11) DEFAULT NULL,
                                     `host` varchar(255) NOT NULL,
                                     `realm_ip` tinyint(1) NOT NULL DEFAULT '0',
+                                    `accept_proxy_protocol` tinyint(1) NOT NULL DEFAULT '0' COMMENT '接受PROXY Protocol v2',
                                     `listen_ip` varchar(255) NOT NULL DEFAULT '0.0.0.0',
                                     `port` varchar(11) NOT NULL,
                                     `server_port` int(11) NOT NULL,

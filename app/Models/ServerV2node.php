@@ -42,6 +42,7 @@ class ServerV2node extends Model
         'created_at' => 'timestamp',
         'updated_at' => 'timestamp',
         'access_type' => 'integer',
+        'accept_proxy_protocol' => 'integer',
         'group_id' => 'array',
         'route_id' => 'array',
         'tags' => 'array',

@@ -56,11 +56,17 @@ class ServerController extends Controller
         $upMbps = (int) ($node['up_mbps'] ?? 0);
         $downMbps = (int) ($node['down_mbps'] ?? 0);
         $cipher = $node['cipher'] ?? null;
+        $networkSettings = is_array($node['network_settings'] ?? null) ? $node['network_settings'] : [];
+        unset($networkSettings['acceptProxyProtocol']);
+        if ((int) ($node['accept_proxy_protocol'] ?? 0) === 1) {
+            $networkSettings['acceptProxyProtocol'] = true;
+        }
+        $networkSettings = empty($networkSettings) ? null : $networkSettings;
         $response = [
             'listen_ip' => $node['listen_ip'] ?? null,
             'server_port' => $node['server_port'] ?? null,
             'network' => $node['network'] ?? 'tcp',
-            'network_settings' => $node['network_settings'] ?? null,
+            'network_settings' => $networkSettings,
             'protocol' => $node['protocol'] ?? null,
             'tls' => $node['tls'] ?? null,
             'tls_settings' => $node['tls_settings'] ?? null,

@@ -54,6 +54,7 @@ class V2nodeController extends Controller
             'dialer_proxy_in' => 'nullable|in:0,1',
             'dialer_proxy_out' => 'nullable|in:0,1',
             'realm_ip' => 'nullable|in:0,1',
+            'accept_proxy_protocol' => 'nullable|in:0,1',
             'sort' => 'nullable|integer'
         ]);
         $isCreate = !$request->input('id');
@@ -134,12 +135,18 @@ class V2nodeController extends Controller
                 }
             }
         }
-        if (isset($params['network_settings'])) {
+        if (isset($params['network_settings']) && is_array($params['network_settings'])) {
             $ns = $params['network_settings'];
-            if (isset($ns['acceptProxyProtocol'])) {
-                $ns['acceptProxyProtocol'] = filter_var($ns['acceptProxyProtocol'], FILTER_VALIDATE_BOOLEAN);
+            if (array_key_exists('acceptProxyProtocol', $ns)) {
+                if (!array_key_exists('accept_proxy_protocol', $params)) {
+                    $params['accept_proxy_protocol'] = filter_var($ns['acceptProxyProtocol'], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+                }
+                unset($ns['acceptProxyProtocol']);
             }
-            $params['network_settings'] = $ns;
+            $params['network_settings'] = empty($ns) ? null : $ns;
+        }
+        if (array_key_exists('accept_proxy_protocol', $params)) {
+            $params['accept_proxy_protocol'] = (int) $params['accept_proxy_protocol'] === 1 ? 1 : 0;
         }
         if ($params['network'] != 'tcp' && isset($params['encryption']) && $params['encryption'] != 'mlkem768x25519plus') {
             $params['flow'] = null;

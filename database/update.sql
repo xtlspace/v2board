@@ -963,3 +963,90 @@ SET `shadowsocks_settings` = JSON_OBJECT(
   'network_settings', IF(`network_settings` IS NOT NULL AND JSON_VALID(`network_settings`), CAST(`network_settings` AS JSON), CAST('null' AS JSON))
 )
 WHERE `protocol` = 'shadowsocks' AND `shadowsocks_settings` IS NULL;
+
+-- v2_server_v2node 公共属性：接受 PROXY Protocol v2
+SET @has_v2node_accept_proxy_protocol = (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'v2_server_v2node'
+    AND column_name = 'accept_proxy_protocol'
+);
+SET @add_v2node_accept_proxy_protocol_sql = IF(
+  @has_v2node_accept_proxy_protocol = 0,
+  'ALTER TABLE `v2_server_v2node` ADD COLUMN `accept_proxy_protocol` tinyint(1) NOT NULL DEFAULT ''0'' COMMENT ''接受PROXY Protocol v2'' AFTER `realm_ip`',
+  'SELECT 1'
+);
+PREPARE add_v2node_accept_proxy_protocol_stmt FROM @add_v2node_accept_proxy_protocol_sql;
+EXECUTE add_v2node_accept_proxy_protocol_stmt;
+DEALLOCATE PREPARE add_v2node_accept_proxy_protocol_stmt;
+
+UPDATE `v2_server_v2node`
+SET `accept_proxy_protocol` = 1
+WHERE @has_v2node_accept_proxy_protocol = 0
+  AND (
+    JSON_UNQUOTE(JSON_EXTRACT(`vless_settings`, '$.network_settings.acceptProxyProtocol')) = 'true'
+    OR JSON_UNQUOTE(JSON_EXTRACT(`tuic_settings`, '$.network_settings.acceptProxyProtocol')) = 'true'
+    OR JSON_UNQUOTE(JSON_EXTRACT(`hysteria2_settings`, '$.network_settings.acceptProxyProtocol')) = 'true'
+    OR JSON_UNQUOTE(JSON_EXTRACT(`anytls_settings`, '$.network_settings.acceptProxyProtocol')) = 'true'
+    OR JSON_UNQUOTE(JSON_EXTRACT(`shadowsocks_settings`, '$.network_settings.acceptProxyProtocol')) = 'true'
+  );
+
+UPDATE `v2_server_v2node`
+SET `vless_settings` = IF(
+  JSON_CONTAINS_PATH(`vless_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1,
+  IF(
+    JSON_LENGTH(JSON_EXTRACT(`vless_settings`, '$.network_settings')) <= 1,
+    JSON_SET(`vless_settings`, '$.network_settings', CAST('null' AS JSON)),
+    JSON_REMOVE(`vless_settings`, '$.network_settings.acceptProxyProtocol')
+  ),
+  `vless_settings`
+)
+WHERE JSON_CONTAINS_PATH(`vless_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1;
+
+UPDATE `v2_server_v2node`
+SET `tuic_settings` = IF(
+  JSON_CONTAINS_PATH(`tuic_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1,
+  IF(
+    JSON_LENGTH(JSON_EXTRACT(`tuic_settings`, '$.network_settings')) <= 1,
+    JSON_SET(`tuic_settings`, '$.network_settings', CAST('null' AS JSON)),
+    JSON_REMOVE(`tuic_settings`, '$.network_settings.acceptProxyProtocol')
+  ),
+  `tuic_settings`
+)
+WHERE JSON_CONTAINS_PATH(`tuic_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1;
+
+UPDATE `v2_server_v2node`
+SET `hysteria2_settings` = IF(
+  JSON_CONTAINS_PATH(`hysteria2_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1,
+  IF(
+    JSON_LENGTH(JSON_EXTRACT(`hysteria2_settings`, '$.network_settings')) <= 1,
+    JSON_SET(`hysteria2_settings`, '$.network_settings', CAST('null' AS JSON)),
+    JSON_REMOVE(`hysteria2_settings`, '$.network_settings.acceptProxyProtocol')
+  ),
+  `hysteria2_settings`
+)
+WHERE JSON_CONTAINS_PATH(`hysteria2_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1;
+
+UPDATE `v2_server_v2node`
+SET `anytls_settings` = IF(
+  JSON_CONTAINS_PATH(`anytls_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1,
+  IF(
+    JSON_LENGTH(JSON_EXTRACT(`anytls_settings`, '$.network_settings')) <= 1,
+    JSON_SET(`anytls_settings`, '$.network_settings', CAST('null' AS JSON)),
+    JSON_REMOVE(`anytls_settings`, '$.network_settings.acceptProxyProtocol')
+  ),
+  `anytls_settings`
+)
+WHERE JSON_CONTAINS_PATH(`anytls_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1;
+
+UPDATE `v2_server_v2node`
+SET `shadowsocks_settings` = IF(
+  JSON_CONTAINS_PATH(`shadowsocks_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1,
+  IF(
+    JSON_LENGTH(JSON_EXTRACT(`shadowsocks_settings`, '$.network_settings')) <= 1,
+    JSON_SET(`shadowsocks_settings`, '$.network_settings', CAST('null' AS JSON)),
+    JSON_REMOVE(`shadowsocks_settings`, '$.network_settings.acceptProxyProtocol')
+  ),
+  `shadowsocks_settings`
+)
+WHERE JSON_CONTAINS_PATH(`shadowsocks_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1;

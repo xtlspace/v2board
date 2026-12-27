@@ -54,7 +54,6 @@ function stringifyPlaceholder(value, level = 0) {
 
 const networkPlaceholder = {
   tcp: stringifyPlaceholder({
-    acceptProxyProtocol: false,
     header: {
       type: 'http',
       request: {
@@ -68,10 +67,9 @@ const networkPlaceholder = {
       response: {}
     }
   }),
-  http: stringifyPlaceholder({ acceptProxyProtocol: false, path: '/', Host: 'xtls.github.io' }),
-  ws: stringifyPlaceholder({ acceptProxyProtocol: false, path: '/', headers: { Host: 'xtls.github.io' } }),
+  http: stringifyPlaceholder({ path: '/', Host: 'xtls.github.io' }),
+  ws: stringifyPlaceholder({ path: '/', headers: { Host: 'xtls.github.io' } }),
   grpc: stringifyPlaceholder({
-    acceptProxyProtocol: false,
     serviceName: 'GunService',
     multiMode: false,
     idle_timeout: 60,
@@ -79,8 +77,8 @@ const networkPlaceholder = {
     permit_without_stream: false,
     initial_windows_size: 0
   }),
-  httpupgrade: stringifyPlaceholder({ acceptProxyProtocol: false, path: '/', host: 'xtls.github.io' }),
-  xhttp: stringifyPlaceholder({ path: '/', host: 'xtls.github.io', mode: 'auto', extra: {} })
+  httpupgrade: stringifyPlaceholder({ path: '/', host: 'xtls.github.io' }),
+  xhttp: stringifyPlaceholder({ path: '/', mode: 'auto', host: 'xtls.github.io', extra: {} })
 }
 
 const paddingPlaceholder = stringifyPlaceholder([
@@ -136,6 +134,7 @@ const emptyNode = () => ({
   dialer_proxy_in: 0,
   dialer_proxy_out: 0,
   realm_ip: 0,
+  accept_proxy_protocol: 0,
   disable_sni: 0,
   zero_rtt_handshake: 0,
   udp_relay_mode: 'native',
@@ -298,6 +297,11 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
     }
     let params
     try {
+      let networkSettings = parseJson(networkText, '传输协议配置')
+      if (networkSettings && typeof networkSettings === 'object' && !Array.isArray(networkSettings)) {
+        delete networkSettings.acceptProxyProtocol
+        if (!Object.keys(networkSettings).length) networkSettings = null
+      }
       params = {
         ...record,
         listen_ip: record.listen_ip || '0.0.0.0',
@@ -305,12 +309,13 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
         user_ids: isCustom ? (record.user_ids || []).map(Number) : [],
         sort: Number(record.sort || 0),
         rate: Number(record.rate || 1),
+        accept_proxy_protocol: Number(record.accept_proxy_protocol) === 1 ? 1 : 0,
         group_id: isCustom ? [] : record.group_id,
         route_id: record.route_id && record.route_id.length ? record.route_id : null,
         tags: record.tags && record.tags.length ? record.tags : null,
         parent_id: isCustom ? null : (record.parent_id || null),
         tls_settings: tlsSettings,
-        network_settings: parseJson(networkText, '传输协议配置'),
+        network_settings: networkSettings,
         encryption_settings:
           record.encryption === 'mlkem768x25519plus' && Object.keys(encryptionSettings).length ? encryptionSettings : null,
         padding_scheme: paddingText && paddingText.trim() ? paddingText : null
@@ -758,6 +763,21 @@ export default function NodeEditDrawer({ open, node, groups = [], routes = [], n
               />{' '}
               允许作为出口
             </div>
+          </div>
+        </div>
+
+        <div className="form-group">
+          <label>PROXY Protocol</label>
+          <div>
+            <input
+              type="checkbox"
+              checked={!!parseInt(record.accept_proxy_protocol)}
+              onChange={(e) => setField('accept_proxy_protocol', e.target.checked ? 1 : 0)}
+            />{' '}
+            接受 PROXY Protocol v2
+          </div>
+          <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>
+            开启后节点会从 PROXY protocol v2 头中获取真实源地址，适用于前置代理转发场景
           </div>
         </div>
 
