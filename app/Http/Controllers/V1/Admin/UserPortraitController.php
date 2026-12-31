@@ -65,7 +65,22 @@ class UserPortraitController extends Controller
                 $aliveProvinces[$row->user_id][] = $row->province;
             }
         }
-        $res->each(function ($item) use ($aliveProvinces) {
+        $subNodeIds = $res->pluck('node_ip_id')->filter()->unique()->values()->all();
+        $subNodeNames = [];
+        if (!empty($subNodeIds)) {
+            $names = DB::table('v2_server_v2node')
+                ->whereIn('id', $subNodeIds)
+                ->pluck('name', 'id');
+            foreach ($names as $id => $name) {
+                $subNodeNames[(int) $id] = (string) $name;
+            }
+        }
+        $res->each(function ($item) use ($aliveProvinces, $subNodeNames) {
+            $nodeId = !empty($item->node_ip_id) ? (int) $item->node_ip_id : 0;
+            $item->node_ip_id = $nodeId > 0 ? $nodeId : null;
+            $item->node_ip_name = $nodeId > 0
+                ? ($subNodeNames[$nodeId] ?? ('节点#' . $nodeId))
+                : '';
             $item->alive_provinces = $aliveProvinces[$item->user_id] ?? [];
             return $item;
         });
@@ -600,19 +615,26 @@ class UserPortraitController extends Controller
             }
         }
 
-        $aliveNodeIdSet = [];
+        $nodeIdSet = [];
+        foreach ($subLogs as $row) {
+            $nodeId = !empty($row->node_ip_id) ? (int) $row->node_ip_id : 0;
+            $row->node_ip_id = $nodeId > 0 ? $nodeId : null;
+            if ($nodeId > 0) {
+                $nodeIdSet[$nodeId] = true;
+            }
+        }
         foreach ($aliveIps as $row) {
             if (!empty($row->alive_ip_node_id)) {
-                $aliveNodeIdSet[(int) $row->alive_ip_node_id] = true;
+                $nodeIdSet[(int) $row->alive_ip_node_id] = true;
             }
             if (!empty($row->node_id)) {
-                $aliveNodeIdSet[(int) $row->node_id] = true;
+                $nodeIdSet[(int) $row->node_id] = true;
             }
         }
         $aliveNodeNames = [];
-        if (!empty($aliveNodeIdSet)) {
+        if (!empty($nodeIdSet)) {
             $names = DB::table('v2_server_v2node')
-                ->whereIn('id', array_keys($aliveNodeIdSet))
+                ->whereIn('id', array_keys($nodeIdSet))
                 ->pluck('name', 'id');
             foreach ($names as $id => $name) {
                 $aliveNodeNames[(string) $id] = (string) $name;
@@ -706,11 +728,15 @@ class UserPortraitController extends Controller
                     ->where('user_id', $userId)
                     ->whereNotNull('ip_region')
                     ->where('ip_region', '!=', '')
+                    ->when(Schema::hasColumn('v2_sub_log', 'node_ip_id'), function ($query) {
+                        $query->whereNull('node_ip_id');
+                    })
                     ->distinct()
                     ->pluck('ip_region')
                     ->all(),
                 'alive_ips' => $aliveIps,
                 'alive_node_names' => $aliveNodeNames,
+                'node_names' => $aliveNodeNames,
                 'device_online' => $deviceOnline,
                 'device_limit' => $deviceLimit,
                 'alive_total' => $aliveTotal,

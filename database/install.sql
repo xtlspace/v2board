@@ -379,6 +379,7 @@ CREATE TABLE `v2_sub_log` (
                             `ip_region` varchar(128) DEFAULT NULL,
                             `ip_city` varchar(128) DEFAULT NULL,
                             `ip_isp` varchar(128) DEFAULT NULL,
+                            `node_ip_id` int(11) DEFAULT NULL COMMENT 'IP所属节点ID（节点IP标记）',
                             `created_at` int(11) NOT NULL,
                             `updated_at` int(11) NOT NULL,
                             PRIMARY KEY (`id`),

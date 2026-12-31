@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class RiskService
 {
@@ -182,21 +183,33 @@ class RiskService
         } catch (\Throwable $e) {
         }
 
-        $subRows = DB::table('v2_sub_log')
-            ->select('user_id')
-            ->selectRaw("GROUP_CONCAT(DISTINCT ip_region SEPARATOR ',') AS regions")
-            ->selectRaw("GROUP_CONCAT(DISTINCT ip_country SEPARATOR ',') AS countries")
-            ->selectRaw("GROUP_CONCAT(DISTINCT ip_isp SEPARATOR ',') AS isps")
-            ->selectRaw('COUNT(DISTINCT user_agent) AS ua_count')
-            ->selectRaw('MAX(created_at) AS last_at')
-            ->when($since > 0, function ($query) use ($since) {
-                $query->where('created_at', '>=', $since);
-            })
-            ->when(!empty($userIds), function ($query) use ($userIds) {
-                $query->whereIn('user_id', $userIds);
-            })
-            ->groupBy('user_id')
-            ->get();
+        $subQuery = function (bool $excludeNodeIp) use ($since, $userIds) {
+            return DB::table('v2_sub_log')
+                ->select('user_id')
+                ->selectRaw("GROUP_CONCAT(DISTINCT ip_region SEPARATOR ',') AS regions")
+                ->selectRaw("GROUP_CONCAT(DISTINCT ip_country SEPARATOR ',') AS countries")
+                ->selectRaw("GROUP_CONCAT(DISTINCT ip_isp SEPARATOR ',') AS isps")
+                ->selectRaw('COUNT(DISTINCT user_agent) AS ua_count')
+                ->selectRaw('MAX(created_at) AS last_at')
+                ->when($since > 0, function ($query) use ($since) {
+                    $query->where('created_at', '>=', $since);
+                })
+                ->when(!empty($userIds), function ($query) use ($userIds) {
+                    $query->whereIn('user_id', $userIds);
+                })
+                ->when($excludeNodeIp, function ($query) {
+                    $query->whereNull('node_ip_id');
+                })
+                ->groupBy('user_id')
+                ->get();
+        };
+
+        try {
+            $subRows = $subQuery(true);
+        } catch (\Throwable $e) {
+            // 未执行数据库迁移时降级为不过滤
+            $subRows = $subQuery(false);
+        }
 
         $aliveQuery = function (bool $excludeNodeIp) use ($since, $userIds) {
             return DB::table('v2_alive_ip_history')
@@ -531,12 +544,20 @@ class RiskService
         $baseOp = $op === 'not_contains' ? 'contains' : ($op === 'not_equals' ? 'equals' : $op);
         $escaped = addcslashes($needle, '%_\\');
 
+        $hasNodeIpColumn = false;
+        try {
+            $hasNodeIpColumn = Schema::hasColumn('v2_sub_log', 'node_ip_id');
+        } catch (\Throwable $e) {
+        }
         $query = DB::table('v2_sub_log')->select('user_id')->distinct();
         if ($since > 0) {
             $query->where('created_at', '>=', $since);
         }
         if (!empty($userIds)) {
             $query->whereIn('user_id', $userIds);
+        }
+        if ($hasNodeIpColumn) {
+            $query->whereNull('node_ip_id');
         }
         if ($baseOp === 'equals') {
             $query->where('user_agent', $needle);
@@ -561,6 +582,9 @@ class RiskService
         }
         if (!empty($userIds)) {
             $all->whereIn('user_id', $userIds);
+        }
+        if ($hasNodeIpColumn) {
+            $all->whereNull('node_ip_id');
         }
         $result = [];
         foreach ($all->pluck('user_id') as $id) {

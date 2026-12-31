@@ -1050,3 +1050,19 @@ SET `shadowsocks_settings` = IF(
   `shadowsocks_settings`
 )
 WHERE JSON_CONTAINS_PATH(`shadowsocks_settings`, 'one', '$.network_settings.acceptProxyProtocol') = 1;
+
+-- 订阅记录节点 IP 标记：用于用户画像展示，并在风险计算中排除节点 IP
+SET @has_sub_log_node_ip_id = (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'v2_sub_log'
+    AND column_name = 'node_ip_id'
+);
+SET @add_sub_log_node_ip_id_sql = IF(
+  @has_sub_log_node_ip_id = 0,
+  'ALTER TABLE `v2_sub_log` ADD COLUMN `node_ip_id` int(11) DEFAULT NULL COMMENT ''IP所属节点ID（节点IP标记）'' AFTER `ip_isp`',
+  'SELECT 1'
+);
+PREPARE add_sub_log_node_ip_id_stmt FROM @add_sub_log_node_ip_id_sql;
+EXECUTE add_sub_log_node_ip_id_stmt;
+DEALLOCATE PREPARE add_sub_log_node_ip_id_stmt;

@@ -2148,12 +2148,17 @@ function renderLogTable(data) {
         var ua = row.user_agent || '';
         var alive = row.alive_provinces || [];
         var aliveText = alive.length ? alive.join('、') : '';
+        var nodeTag = '';
+        if (row.node_ip_id) {
+            nodeTag = '<span class="node-ip-tag">（' + escapeHtml(row.node_ip_name || ('节点#' + row.node_ip_id)) + '）</span>';
+        }
         html += '<tr>'
             + '<td class="col-id">' + escapeHtml(row.id) + '</td>'
             + '<td class="col-user"><a href="javascript:void(0)" onclick="openUserDetail(' + parseInt(row.user_id, 10) + ')" style="color:#1890ff">' + escapeHtml(row.user_id) + '</a></td>'
             + '<td class="col-ip">' + (ip
                 ? '<a href="javascript:void(0)" class="quick-filter" data-filter="ip" data-value="' + escapeHtml(ip) + '">' + escapeHtml(ip) + '</a>'
                   + '<a class="ip-lookup" href="' + escapeHtml(ipLookupUrl(ip)) + '" target="_blank" rel="noopener noreferrer" title="查询此 IP"><i class="fas fa-search"></i></a>'
+                  + nodeTag
                 : '-') + '</td>'
             + '<td class="col-region">' + regionCellHtml(row) + '</td>'
             + '<td class="alive-cell" title="' + escapeHtml(aliveText) + '">' + (aliveText ? escapeHtml(aliveText) : '<span class="text-muted">-</span>') + '</td>'
@@ -2502,14 +2507,22 @@ function renderDetail(data) {
     if (!subLogs.length) {
         subBody.innerHTML = '<tr><td colspan="5"><div class="empty-state"><i class="fas fa-inbox"></i><p>暂无订阅记录</p></div></td></tr>';
     } else {
+        var nodeNames = data.node_names || data.alive_node_names || {};
         subBody.innerHTML = subLogs.map(function(row) {
             var ua = row.user_agent || '';
             var overseas = isOverseasLocation(row.ip_country, row.ip_region);
             var provinceKey = mainlandProvinceKey(row.ip_region);
             var diff = !overseas && provinceKey !== '' && !aliveProvinceSet[provinceKey];
-            var rowClass = overseas ? ' class="overseas-row"' : (diff ? ' class="province-diff-row"' : '');
+            var rowClass = row.node_ip_id
+                ? ''
+                : (overseas ? ' class="overseas-row"' : (diff ? ' class="province-diff-row"' : ''));
+            var ipTag = '';
+            if (row.node_ip_id) {
+                var nodeName = nodeNames[String(row.node_ip_id)];
+                ipTag = '<span class="node-ip-tag">（' + escapeHtml(nodeName || ('节点#' + row.node_ip_id)) + '）</span>';
+            }
             return '<tr' + rowClass + '>'
-                + '<td class="col-ip">' + detailIpCell(row.ip) + '</td>'
+                + '<td class="col-ip">' + detailIpCell(row.ip, ipTag) + '</td>'
                 + '<td class="col-region">' + escapeHtml(regionText(row)) + '</td>'
                 + '<td class="user-agent-cell" title="' + escapeHtml(ua) + '">' + escapeHtml(ua ? truncate(ua, 60) : '-') + '</td>'
                 + '<td class="col-time">' + fmtTime(row.created_at) + '</td>'
@@ -2538,7 +2551,7 @@ function renderDetail(data) {
                 : (row.alive_ip_node_id
                     ? ''
                     : (overseas ? ' class="overseas-row"' : (diff ? ' class="province-diff-row"' : '')));
-            var nodeNames = data.alive_node_names || {};
+            var nodeNames = data.node_names || data.alive_node_names || {};
             var ipTag = '';
             if (row.alive_ip_node_id) {
                 var nodeName = nodeNames[String(row.alive_ip_node_id)];

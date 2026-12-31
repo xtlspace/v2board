@@ -7,10 +7,12 @@ use App\Protocols\General;
 use App\Protocols\Singbox\Singbox;
 use App\Protocols\ClashMeta;
 use App\Services\ServerService;
+use App\Services\NodeIpRegistry;
 use App\Services\RiskQueue;
 use App\Services\SubRuleMatcher;
 use App\Services\UserService;
 use App\Utils\Helper;
+use App\Utils\IpNormalizer;
 use Illuminate\Http\Request;
 use App\Models\SubLog;
 use App\Utils\IPLocation;
@@ -33,6 +35,18 @@ class ClientController extends Controller
         } catch (\Exception $e) {
             // IP定位失败不影响订阅功能
         }
+        $nodeIpId = null;
+        try {
+            $canonicalIp = IpNormalizer::canonical($ip);
+            if ($canonicalIp !== null) {
+                $nodeIpMap = (new NodeIpRegistry())->ipNodeMap();
+                if (isset($nodeIpMap[$canonicalIp])) {
+                    $nodeIpId = (int) $nodeIpMap[$canonicalIp];
+                }
+            }
+        } catch (\Throwable $e) {
+            // 节点 IP 识别失败不影响订阅功能
+        }
         $now = time();
         $subLogData = [
             'dedupe_key' => md5($user->id . '|' . $ip . '|' . $userAgent),
@@ -43,12 +57,17 @@ class ClientController extends Controller
             'ip_region' => $location ? ($location['region'] ?: null) : null,
             'ip_city' => $location ? ($location['city'] ?: null) : null,
             'ip_isp' => $location ? ($location['isp'] ?: null) : null,
+            'node_ip_id' => $nodeIpId,
             'created_at' => $now,
             'updated_at' => $now,
         ];
-        SubLog::upsert([$subLogData], ['dedupe_key'], [
+        $updateColumns = [
             'ip_country', 'ip_region', 'ip_city', 'ip_isp', 'created_at', 'updated_at'
-        ]);
+        ];
+        if ($nodeIpId !== null) {
+            $updateColumns[] = 'node_ip_id';
+        }
+        SubLog::upsert([$subLogData], ['dedupe_key'], $updateColumns);
         RiskQueue::mark((int) $user->id);
         $subLog = new SubLog($subLogData);
 

@@ -10,6 +10,7 @@ class SubLog extends Model
     protected $guarded = [];
     protected $dateFormat = 'U';
     protected $casts = [
+        'node_ip_id' => 'integer',
         'created_at' => 'timestamp',
         'updated_at' => 'timestamp'
     ];
